@@ -28,4 +28,11 @@ val LocalCommand.label: String
         LocalCommand.Help -> "Help"
         LocalCommand.StopListening -> "Stop listening"
         LocalCommand.TurnOff -> "Jarvis off"
+        is LocalCommand.OpenCameraVision -> "Camera Vision"
+        LocalCommand.PhoneStatus -> "Phone status"
+        is LocalCommand.OpenSettings -> "Open ${command.section} settings"
+        is LocalCommand.SetBrightness -> "Brightness"
+        LocalCommand.GetLocation -> "GPS location"
+        is LocalCommand.RunAutomation -> "Routine: ${command.routine}"
+        LocalCommand.StopAutomation -> "Stop automation"
     }

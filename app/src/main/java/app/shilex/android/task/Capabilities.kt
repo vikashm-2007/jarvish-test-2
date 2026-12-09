@@ -61,6 +61,36 @@ object Capabilities {
             "book_tickets", "Book tickets", Risk.Financial, Finish.User,
             "Check the show, seats and total, then pay in the booking app yourself. Nothing is booked until it confirms.",
         ),
+        // Feature 1: Camera Vision
+        Capability("camera_open", "Camera Vision", Risk.Low),
+        Capability("camera_scan_qr", "QR & Barcode Scanner", Risk.Low),
+        Capability("camera_analyze", "Analyze Camera Photo", Risk.Low),
+        // Feature 2: Phone Control
+        Capability("contact_lookup", "Contact lookup", Risk.Medium),
+        Capability("call_history", "Call history", Risk.Medium),
+        Capability("incoming_call_info", "Incoming call info", Risk.Low),
+        Capability("phone_status", "Phone status", Risk.Low),
+        Capability("open_settings", "Open Settings", Risk.Low),
+        Capability("set_brightness", "Screen brightness", Risk.Low),
+        Capability("clipboard_action", "Clipboard", Risk.Medium),
+        // Feature 3: GPS Location
+        Capability("get_location", "Current GPS location", Risk.Medium),
+        Capability("open_maps", "Open Maps", Risk.Low),
+        Capability("share_location", "Share location", Risk.High, Finish.User, "Choose who to share your location with."),
+        // Feature 4: Advanced Automation
+        Capability("automation_run", "Run automation routine", Risk.Medium),
+        Capability("automation_create", "Create automation routine", Risk.Low),
+        Capability("automation_list", "List automation routines", Risk.Low),
+        Capability("automation_toggle", "Enable/disable routine", Risk.Low),
+        Capability("automation_stop", "Stop automation", Risk.Low),
+        Capability("automation_history", "Automation history", Risk.Low),
+        // Feature 5: Messaging Hub
+        Capability("messaging_prepare", "Prepare message", Risk.High, Finish.User, "Review the message and tap Send."),
+        Capability("messaging_summary", "Messaging summary", Risk.Medium),
+        Capability("messaging_suggest_replies", "Suggest replies", Risk.Low),
+        Capability("messaging_capabilities", "Messaging platforms", Risk.Low),
+        Capability("messaging_toggle_platform", "Toggle messaging platform", Risk.Low),
+        Capability("messaging_auto_reply", "Auto-reply rules", Risk.Medium),
     ).associateBy { it.tool }
 
     fun of(tool: String): Capability? = all[tool]

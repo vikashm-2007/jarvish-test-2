@@ -31,16 +31,21 @@ import app.shilex.android.control.LockedUse
 import app.shilex.android.live.FunctionCall
 import app.shilex.android.live.FunctionResult
 import app.shilex.android.tools.AppTools
+import app.shilex.android.tools.AutomationTools
 import app.shilex.android.tools.BookingTools
 import app.shilex.android.tools.CalendarTools
+import app.shilex.android.tools.CameraTools
 import app.shilex.android.tools.ClockTools
 import app.shilex.android.tools.CommsTools
 import app.shilex.android.tools.DeviceTools
 import app.shilex.android.tools.InfoTools
+import app.shilex.android.tools.LocationTools
 import app.shilex.android.tools.MailTools
 import app.shilex.android.tools.MediaTools
 import app.shilex.android.tools.MemoryTools
+import app.shilex.android.tools.MessagingHubTools
 import app.shilex.android.tools.NotifyTools
+import app.shilex.android.tools.PhoneControlTools
 import app.shilex.android.tools.ReminderTools
 import app.shilex.android.tools.Results
 import app.shilex.android.tools.ScreenTools
@@ -82,7 +87,8 @@ class ToolRunner(
         CommsTools.all() + ClockTools.all() + ReminderTools.all() + MediaTools.all() + InfoTools.all() +
             // Play build: no tool lets Gemini read or operate the screen (Play's Accessibility policy).
             (if (BuildConfig.AI_SCREEN_CONTROL) ScreenTools.all() + BookingTools.all() else emptyList()) +
-            AppTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all()
+            AppTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all() +
+            CameraTools.all() + PhoneControlTools.all() + LocationTools.all() + AutomationTools.all() + MessagingHubTools.all()
         ).associateBy { it.name }
 
     private val duplicates = DuplicateGuard()
@@ -352,7 +358,7 @@ class ToolRunner(
 
     companion object {
         /** Tools that take the user's words as content (a message, typed text). */
-        private val DICTATION_TOOLS = setOf("reply_prepare", "reply_send", "whatsapp_send", "sms_send", "email_compose", "ui_type")
+        private val DICTATION_TOOLS = setOf("reply_prepare", "reply_send", "whatsapp_send", "sms_send", "messaging_prepare", "email_compose", "ui_type")
         private const val DICTATION_MS = 60_000L
         private val CHAT_STOPS = setOf("band karo", "ban karo", "bandh karo", "band kar do", "bas", "bas karo", "stop", "stop it", "bye", "that s all", "thats all", "goodbye")
 

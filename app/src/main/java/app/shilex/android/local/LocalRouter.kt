@@ -37,6 +37,15 @@ sealed interface LocalCommand {
     data object StopListening : LocalCommand
     /** "Turn off Jarvis": the control session ends (display timeout back to normal); standby stays if on. */
     data object TurnOff : LocalCommand
+
+    // Additive commands for Camera Vision, Phone Control, GPS Location, and Advanced Automation.
+    data class OpenCameraVision(val mode: String) : LocalCommand
+    data object PhoneStatus : LocalCommand
+    data class OpenSettings(val section: String) : LocalCommand
+    data class SetBrightness(val percent: Int) : LocalCommand
+    data object GetLocation : LocalCommand
+    data class RunAutomation(val routine: String) : LocalCommand
+    data object StopAutomation : LocalCommand
 }
 
 enum class MediaKey { Play, Pause, Next, Previous }
@@ -67,8 +76,9 @@ object LocalRouter {
         val s = normalize(HindiWords.latin(text))
         if (s.isEmpty()) return null
         if (MORE.containsMatchIn(s)) return null // several requests or a message: Gemini's job
-        return stop(s) ?: timer(s) ?: alarm(s) ?: torch(s) ?: volume(s) ?: mute(s) ?: media(s) ?: battery(s) ?: time(s)
-            ?: openApp(s)
+        return stop(s) ?: stopAutomation(s) ?: timer(s) ?: alarm(s) ?: torch(s) ?: volume(s) ?: mute(s) ?: media(s)
+            ?: brightness(s) ?: cameraVision(s) ?: location(s) ?: phoneStatus(s) ?: openSettings(s) ?: automation(s)
+            ?: battery(s) ?: time(s) ?: openApp(s)
     }
 
     fun normalize(text: String): String {
@@ -197,6 +207,67 @@ object LocalRouter {
         if (clean.isEmpty() || clean.split(" ").size > 3 || clean in NOT_APPS) return null
         if (clean.contains("chatgpt") && has(s, "voice")) return null
         return LocalCommand.OpenApp(clean)
+    }
+
+    private fun cameraVision(s: String): LocalCommand? = when {
+        has(s, "qr", "barcode") && has(s, "scan", "scanner", "read", "kholo", "open", "start") ->
+            LocalCommand.OpenCameraVision("qr")
+        s in setOf("qr scan", "scan qr", "barcode scan", "scan barcode", "qr scanner") ->
+            LocalCommand.OpenCameraVision("qr")
+        "camera vision" in s || "vision camera" in s ->
+            LocalCommand.OpenCameraVision("ai")
+        else -> null
+    }
+
+    private fun brightness(s: String): LocalCommand? {
+        if (!has(s, "brightness")) return null
+        val pct = Regex("\\b(\\d{1,3})\\b").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return LocalCommand.SetBrightness(pct.coerceIn(0, 100))
+    }
+
+    private fun phoneStatus(s: String): LocalCommand? =
+        if (s in setOf("phone status", "device status", "mobile status")) LocalCommand.PhoneStatus else null
+
+    private fun openSettings(s: String): LocalCommand? {
+        if (!has(s, "settings", "setting")) return null
+        val section = when {
+            has(s, "wifi", "wi fi") -> "wifi"
+            has(s, "bluetooth") -> "bluetooth"
+            has(s, "display", "screen") -> "display"
+            has(s, "sound", "audio") -> "sound"
+            has(s, "battery") -> "battery"
+            has(s, "location", "gps") -> "location"
+            has(s, "accessibility") -> "accessibility"
+            has(s, "notification", "notifications") -> "notifications"
+            has(s, "apps", "application") -> "apps"
+            else -> return null
+        }
+        return LocalCommand.OpenSettings(section)
+    }
+
+    private fun location(s: String): LocalCommand? = when {
+        s in setOf("location", "my location", "current location", "gps location", "location batao", "where am i") ->
+            LocalCommand.GetLocation
+        has(s, "location") && has(s, "batao", "bata", "tell", "check", "where", "kaha", "kahan") && !has(s, "share", "send", "nearest") ->
+            LocalCommand.GetLocation
+        else -> null
+    }
+
+    private fun stopAutomation(s: String): LocalCommand? =
+        if (has(s, "automation", "routine") && has(s, "stop", "band", "cancel", "roko")) LocalCommand.StopAutomation else null
+
+    private fun automation(s: String): LocalCommand? {
+        if (has(s, "create", "make", "save", "delete", "list", "history")) return null
+        return when {
+            "dj mode" in s || "dj routine" in s -> LocalCommand.RunAutomation("DJ Mode")
+            "night mode" in s || "night routine" in s -> LocalCommand.RunAutomation("Night Mode")
+            has(s, "routine") && has(s, "start", "run", "chalao", "chalu") -> {
+                val clean = s.replace(Regex("\\b(routine|start|run|chalao|chalu)\\b"), " ")
+                    .replace(Regex("\\s+"), " ").trim()
+                if (clean.isNotEmpty()) LocalCommand.RunAutomation(clean) else null
+            }
+            else -> null
+        }
     }
 
     private val ONES = listOf(

@@ -22,8 +22,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.shilex.android.automation.AutomationEngine
+import app.shilex.android.automation.EnginePhase
+import app.shilex.android.automation.RoutineManager
+import app.shilex.android.camera.CameraVisionActivity
+import app.shilex.android.camera.VisionMode
 import app.shilex.android.memory.MemoryRules
 import app.shilex.android.memory.MemoryStore
 import app.shilex.android.wake.WakePhrase
@@ -79,6 +87,7 @@ fun AutomationsScreen() {
             )
         }
         Routines()
+        AdvancedAutomationSection()
         Group("On this phone", "Works without internet and doesn't use your Gemini key.", Accent, "Local", LOCAL)
         Group("Tasks with your OK", "Gemini plans them; you finish anything that sends, calls or pays.", Warning, "Needs you", TASKS)
         Group("With Gemini", "Needs internet; uses your Gemini key.", Warning, "Gemini", CLOUD)
@@ -112,6 +121,80 @@ private fun Routines() {
                     TextButton(onClick = { store.deleteRoutine(r.name).also { routines = store.routines() } }) { Text("Delete") }
                 }
             }
+        }
+    }
+}
+
+/** Additive controls for Feature 1 (Camera Vision quick launch) and Feature 4 (Advanced Routines). */
+@Composable
+private fun AdvancedAutomationSection() {
+    val context = LocalContext.current
+    val manager = remember { RoutineManager(context) }
+    var advancedRoutines by remember { mutableStateOf(manager.list()) }
+    var recentRuns by remember { mutableStateOf(manager.history().take(3)) }
+    val engineState by AutomationEngine.state.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        advancedRoutines = manager.list()
+        recentRuns = manager.history().take(3)
+        onPauseOrDispose { }
+    }
+
+    Section("Smart Modules & Routines") {
+        InfoRow("Camera Vision & QR Scanner", "AI photo analysis, OCR text reading, object recognition, and live QR/barcode scanning.") {
+            TextButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(context, CameraVisionActivity::class.java)
+                            .putExtra(CameraVisionActivity.EXTRA_MODE, VisionMode.AI_ANALYZE.name)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                },
+                modifier = Modifier.testTag("open_camera_vision_button"),
+            ) { Text("Open") }
+        }
+
+        if (engineState.phase == EnginePhase.Running || engineState.phase == EnginePhase.WaitingConfirmation) {
+            InfoRow(
+                "Running: ${engineState.activeRoutineName}",
+                "Step ${engineState.currentStepIndex}/${engineState.totalSteps}: ${engineState.currentStepLabel}",
+            ) {
+                TextButton(
+                    onClick = { AutomationEngine.stopImmediately() },
+                    modifier = Modifier.testTag("stop_automation_button"),
+                ) { Text("Stop") }
+            }
+        }
+
+        advancedRoutines.forEach { routine ->
+            InfoRow(
+                "${routine.name}${if (routine.enabled) "" else " (Off)"}",
+                routine.steps.joinToString(" · ") { it.describe() },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            manager.setEnabled(routine.id, !routine.enabled)
+                            advancedRoutines = manager.list()
+                        },
+                        modifier = Modifier.testTag("toggle_routine_${routine.id}"),
+                    ) { Text(if (routine.enabled) "Disable" else "Enable") }
+                    if (routine.enabled) {
+                        TextButton(
+                            onClick = {
+                                AutomationEngine.startAsync(context, routine)
+                                recentRuns = manager.history().take(3)
+                            },
+                            modifier = Modifier.testTag("run_routine_${routine.id}"),
+                        ) { Text("Run") }
+                    }
+                }
+            }
+        }
+
+        if (recentRuns.isNotEmpty()) {
+            val last = recentRuns.first()
+            InfoRow("Last run: ${last.routineName}", "${last.status.name} — ${last.message}")
         }
     }
 }

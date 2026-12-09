@@ -10,7 +10,14 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
 import app.shilex.android.Diag
+import app.shilex.android.automation.AutomationEngine
+import app.shilex.android.automation.RoutineManager
+import app.shilex.android.camera.CameraVisionActivity
+import app.shilex.android.camera.VisionMode
 import app.shilex.android.control.ControlService
+import app.shilex.android.location.LocationRepository
+import app.shilex.android.phone.PhoneActionResult
+import app.shilex.android.phone.PhoneControlManager
 import app.shilex.android.tools.AppMatch
 import app.shilex.android.tools.InstalledApp
 import java.text.SimpleDateFormat
@@ -51,10 +58,20 @@ class LocalActions(private val context: Context) {
         is LocalCommand.OpenApp -> openApp(command.name)
         LocalCommand.Stop -> {
             // "Cancel": also answers a waiting Allow card with Cancel and takes the numbers down.
+            AutomationEngine.stopImmediately()
             ControlService.instance?.overlay?.cancelPending()
             ControlService.instance?.numbers?.hide()
             LocalResult("Okay.")
         }
+        is LocalCommand.OpenCameraVision -> openCameraVision(command.mode)
+        LocalCommand.PhoneStatus -> phoneStatus()
+        is LocalCommand.OpenSettings -> openSettings(command.section)
+        is LocalCommand.SetBrightness -> setBrightness(command.percent)
+        LocalCommand.GetLocation -> getCachedLocationOrHandOff()
+        is LocalCommand.RunAutomation -> runAutomation(command.routine)
+        LocalCommand.StopAutomation -> LocalResult(
+            if (AutomationEngine.stopImmediately()) "Stopped automation immediately." else "No automation is running.",
+        )
         LocalCommand.Back, LocalCommand.Home, is LocalCommand.Scroll, LocalCommand.ShowNumbers, LocalCommand.ShowGrid,
         LocalCommand.HideNumbers, is LocalCommand.TapNumber, is LocalCommand.PlayVideo, LocalCommand.HandsFreeOff, LocalCommand.SkipAd,
         is LocalCommand.TapLabel, LocalCommand.Help, LocalCommand.StopListening, LocalCommand.TurnOff,
@@ -164,6 +181,62 @@ class LocalActions(private val context: Context) {
     private fun start(intent: Intent): Boolean = runCatching {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure { Diag.w("local: couldn't start ${intent.action} (${it.javaClass.simpleName})") }.isSuccess
+
+    private fun openCameraVision(modeName: String): LocalResult {
+        val mode = when (modeName.lowercase()) {
+            "qr", "barcode" -> VisionMode.QR_BARCODE
+            "ocr", "text" -> VisionMode.OCR_TEXT
+            "objects" -> VisionMode.OBJECT_DETECT
+            else -> VisionMode.AI_ANALYZE
+        }
+        val intent = Intent(context, CameraVisionActivity::class.java)
+            .putExtra(CameraVisionActivity.EXTRA_MODE, mode.name)
+        return if (start(intent)) {
+            LocalResult("Opened Camera Vision (${mode.title}).")
+        } else {
+            LocalResult("", handOff = true)
+        }
+    }
+
+    private fun phoneStatus(): LocalResult {
+        val s = PhoneControlManager(context).getPhoneStatus()
+        val charging = if (s.isCharging) ", charging" else ""
+        val bright = s.brightnessPercent?.let { ", brightness $it percent" }.orEmpty()
+        return LocalResult(
+            "Battery ${s.batteryPercent} percent$charging, ${s.networkLabel}, volume ${s.volumePercent} percent, ringer ${s.ringerMode}$bright.",
+        )
+    }
+
+    private fun openSettings(section: String): LocalResult {
+        val res = PhoneControlManager(context).openSystemSettings(section)
+        return when (res) {
+            is PhoneActionResult.Success -> LocalResult(res.message)
+            else -> LocalResult("", handOff = true)
+        }
+    }
+
+    private fun setBrightness(percent: Int): LocalResult {
+        return when (val res = PhoneControlManager(context).setBrightness(percent)) {
+            is PhoneActionResult.Success -> LocalResult(res.message)
+            is PhoneActionResult.PermissionRequired -> {
+                res.settingsIntent?.let { start(it) }
+                LocalResult(res.message)
+            }
+            else -> LocalResult("", handOff = true)
+        }
+    }
+
+    private fun getCachedLocationOrHandOff(): LocalResult {
+        val cached = LocationRepository.current()?.takeIf { it.isFresh(System.currentTimeMillis()) }
+        return if (cached != null) LocalResult(cached.formatSpoken()) else LocalResult("", handOff = true)
+    }
+
+    private fun runAutomation(name: String): LocalResult {
+        val routine = RoutineManager(context).findByTrigger(name) ?: return LocalResult("", handOff = true)
+        if (!routine.enabled) return LocalResult("${routine.name} is disabled.")
+        AutomationEngine.startAsync(context, routine)
+        return LocalResult("Starting ${routine.name}.")
+    }
 
     companion object {
         /** 24-hour clock hour for an alarm; with no am/pm, the next time that hour comes round. */

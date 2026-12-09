@@ -2,17 +2,22 @@ package app.shilex.android.task
 
 import app.shilex.android.control.ScreenElement
 import app.shilex.android.tools.AppTools
+import app.shilex.android.tools.AutomationTools
 import app.shilex.android.tools.BookingRequest
 import app.shilex.android.tools.BookingTools
 import app.shilex.android.tools.CalendarTools
+import app.shilex.android.tools.CameraTools
 import app.shilex.android.tools.ClockTools
 import app.shilex.android.tools.CommsTools
 import app.shilex.android.tools.DeviceTools
 import app.shilex.android.tools.InfoTools
+import app.shilex.android.tools.LocationTools
 import app.shilex.android.tools.MailTools
 import app.shilex.android.tools.MediaTools
 import app.shilex.android.tools.MemoryTools
+import app.shilex.android.tools.MessagingHubTools
 import app.shilex.android.tools.NotifyTools
+import app.shilex.android.tools.PhoneControlTools
 import app.shilex.android.tools.ReminderTools
 import app.shilex.android.tools.ScreenTools
 import app.shilex.android.tools.SendCheck
@@ -31,7 +36,8 @@ class TaskTest {
     fun everyToolIsInTheRegistry() {
         val tools = (
             CommsTools.all() + ClockTools.all() + ReminderTools.all() + MediaTools.all() + InfoTools.all() +
-                ScreenTools.all() + AppTools.all() + BookingTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all()
+                ScreenTools.all() + AppTools.all() + BookingTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all() +
+                CameraTools.all() + PhoneControlTools.all() + LocationTools.all() + AutomationTools.all() + MessagingHubTools.all()
             ).map { it.name }
         assertEquals(tools.toSet(), Capabilities.tools)
         assertNull(Capabilities.of("pay_now"))

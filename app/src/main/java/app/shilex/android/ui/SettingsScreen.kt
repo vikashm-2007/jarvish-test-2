@@ -28,6 +28,7 @@ import app.shilex.android.Branding
 import app.shilex.android.assistant.AssistantViewModel
 import app.shilex.android.data.Settings as AppSettings
 import app.shilex.android.memory.MemoryStore
+import app.shilex.android.messaging.MessagingHub
 import app.shilex.android.notify.NotificationWatch
 import app.shilex.android.orb.FloatingOrb
 import app.shilex.android.wake.WakePhrase
@@ -138,6 +139,8 @@ fun SettingsScreen(assistant: AssistantViewModel) {
             }
         }
 
+        MessagingHubSettingsSection()
+
         HandsFreeSection(assistant, wakeOn)
 
         Section("Local commands") {
@@ -220,6 +223,47 @@ fun SettingsScreen(assistant: AssistantViewModel) {
         }
         SupportSection()
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun MessagingHubSettingsSection() {
+    val context = LocalContext.current
+    val hub = remember { MessagingHub(context) }
+    var capabilities by remember { mutableStateOf(hub.registry.allCapabilities()) }
+    var autoReplyOn by remember { mutableStateOf(hub.autoReply.isMasterEnabled()) }
+
+    LifecycleResumeEffect(Unit) {
+        capabilities = hub.registry.allCapabilities()
+        autoReplyOn = hub.autoReply.isMasterEnabled()
+        onPauseOrDispose { }
+    }
+
+    Section("Messaging Hub") {
+        capabilities.forEach { cap ->
+            val statusLabel = if (cap.installed) {
+                "Installed. ${cap.limitationNote}"
+            } else {
+                "Not installed on this device."
+            }
+            SwitchRow(
+                title = cap.platform.displayName,
+                detail = statusLabel,
+                checked = cap.enabled,
+                enabled = cap.installed,
+            ) { enabled ->
+                hub.registry.setEnabled(cap.platform, enabled)
+                capabilities = hub.registry.allCapabilities()
+            }
+        }
+        SwitchRow(
+            title = "Auto-reply rules",
+            detail = "Matches your configured auto-reply templates when suggesting replies. Never sends secretly without confirmation.",
+            checked = autoReplyOn,
+        ) { enabled ->
+            hub.autoReply.setMasterEnabled(enabled)
+            autoReplyOn = enabled
+        }
     }
 }
 
