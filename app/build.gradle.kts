@@ -17,7 +17,18 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "0.2.1"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    packaging {
+        dex {
+            useLegacyPackaging = true
+        }
+        jniLibs {
+            // Compress large native libs (ONNX Runtime, Vosk, ML Kit) so debug APK stays
+            // small enough for fast installation on devices and the AI Studio preview emulator.
+            useLegacyPackaging = true
+        }
     }
 
     // The release key never enters the repo: scripts/android_release.py passes its path and
