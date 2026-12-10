@@ -109,10 +109,13 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("learning", true)
         set(value) = prefs.edit().putBoolean("learning", value).apply()
 
-    /** The first-run setup was finished (or skipped) once. */
+    /** The first-run setup was finished (or skipped) once (backed by setup_completed). */
     var onboarded: Boolean
-        get() = prefs.getBoolean("onboarded", false)
-        set(value) = prefs.edit().putBoolean("onboarded", value).apply()
+        get() = prefs.getBoolean("setup_completed", false) || prefs.getBoolean("onboarded", false)
+        set(value) = prefs.edit()
+            .putBoolean("setup_completed", value)
+            .putBoolean("onboarded", value)
+            .apply()
 
     /** The floating orb over other apps (needs "Display over other apps"). */
     var floatingOrb: Boolean

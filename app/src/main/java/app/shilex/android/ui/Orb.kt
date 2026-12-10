@@ -1,5 +1,9 @@
 package app.shilex.android.ui
 
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.view.MotionEvent
+import android.widget.ImageView
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -11,128 +15,173 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.shilex.android.R
 import app.shilex.android.assistant.Phase
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
-private val Violet = Color(0xFF8B7CF6)
-private val Blue = Color(0xFF4F7BFF)
-private val Pink = Color(0xFFE879C6)
-private val Deep = Color(0xFF243B8F)
+private val JarvisGold = Color(0xFFFFB300)
+private val JarvisHotGold = Color(0xFFFFE57F)
+private val JarvisAmber = Color(0xFFFF7A00)
 
 /**
- * The assistant's presence: a soft, colour-shifting shape. Standby is one still frame (no
- * battery cost); listening breathes and swells with the voice [level] (0..1), thinking adds
- * a turning arc, speaking moves the most.
+ * JARVIS's holographic golden sphere powered by the animated hologram asset ([R.drawable.jarvis_orb]),
+ * layered with a voice-reactive solar aura and outer HUD sweep arc for [phase] and voice [level].
  */
 @Composable
 fun Orb(phase: Phase, modifier: Modifier = Modifier, level: Float = 0f) {
-    val accent = Accent
-    val highlight = if (isSystemInDarkTheme()) 0.30f else 0.55f
-    val energy by animateFloatAsState(
-        when (phase) {
-            Phase.Off -> 0f
-            Phase.Connecting -> 0.3f
-            Phase.Listening -> 0.45f
-            Phase.Speaking -> 0.85f
-        },
-        tween(700),
-        label = "energy",
-    )
-    val voice by animateFloatAsState(level, spring(stiffness = Spring.StiffnessLow), label = "voice")
-    val t = if (phase == Phase.Off) {
-        0f
-    } else {
-        rememberInfiniteTransition(label = "orb").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
-            label = "t",
-        ).value
+    val context = LocalContext.current
+    val darkTheme = isSystemInDarkTheme()
+
+    val drawable = remember(context) {
+        runCatching {
+            val source = ImageDecoder.createSource(context.resources, R.drawable.jarvis_orb)
+            ImageDecoder.decodeDrawable(source)
+        }.getOrNull()
     }
-    val lights = remember(accent) { listOf(accent, Violet, Pink) }
-    val path = remember { Path() }
 
-    Canvas(modifier) {
-        val c = center
-        val base = size.minDimension / 2 * 0.56f * (1 + 0.06f * voice)
-        val wobble = 0.025f + 0.05f * energy + 0.10f * voice
-        val a = t * 2 * PI.toFloat()
+    DisposableEffect(drawable) {
+        val anim = drawable as? AnimatedImageDrawable
+        anim?.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        anim?.start()
+        onDispose { anim?.stop() }
+    }
 
-        // Soft glow behind, brighter with the voice.
-        drawCircle(
-            Brush.radialGradient(listOf(accent.copy(alpha = 0.22f + 0.25f * voice + 0.1f * energy), Color.Transparent), c, base * 1.9f),
-            radius = base * 1.9f,
-            center = c,
-        )
+    val energy by animateFloatAsState(
+        targetValue = when (phase) {
+            Phase.Off -> 0.25f
+            Phase.Connecting -> 0.7f
+            Phase.Listening -> 0.78f
+            Phase.Speaking -> 1.0f
+        },
+        animationSpec = tween(500),
+        label = "jarvis_orb_energy",
+    )
+    val voice by animateFloatAsState(
+        targetValue = level.coerceIn(0f, 1f),
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "jarvis_orb_voice",
+    )
 
-        // The shape: a circle bent by three slow waves.
-        path.reset()
-        for (i in 0..POINTS) {
-            val th = i * 2 * PI.toFloat() / POINTS
-            val r = base * (
-                1 + wobble * (
-                    0.55f * sin(3 * th + 3 * a) +
-                        0.30f * sin(5 * th - 2 * a) +
-                        0.15f * sin(2 * th + 5 * a)
-                    )
+    val sweepAngle = if (phase == Phase.Connecting) {
+        rememberInfiniteTransition(label = "jarvis_connecting").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+            label = "sweep",
+        ).value
+    } else {
+        0f
+    }
+
+    val reactiveScale = 1f + 0.03f * energy + 0.08f * voice
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        // Soft atmospheric golden aura + light-mode contrast lens + thinking ring
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = center
+            val radius = size.minDimension * 0.48f
+            if (!darkTheme) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to Color(0xFF100A04).copy(alpha = 0.94f),
+                        0.76f to Color(0xFF0A0805).copy(alpha = 0.86f),
+                        0.95f to JarvisAmber.copy(alpha = 0.24f),
+                        1.0f to Color.Transparent,
+                        center = c,
+                        radius = radius * 1.02f,
+                    ),
+                    radius = radius * 1.02f,
+                    center = c,
                 )
-            val x = c.x + r * cos(th)
-            val y = c.y + r * sin(th)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-
-        // Inside the shape, three coloured lights drift round each other, like a liquid.
-        clipPath(path) {
-            drawCircle(Brush.radialGradient(listOf(Blue, Deep), c, base * 1.1f), radius = base * 1.2f, center = c)
-            lights.forEachIndexed { i, color ->
-                val angle = a * (i + 1) * if (i % 2 == 0) 1 else -1
-                val spot = Offset(c.x + base * 0.45f * cos(angle + i * 2.1f), c.y + base * 0.45f * sin(angle + i * 2.1f))
-                drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), spot, base * 0.95f), radius = base * 1.2f, center = c)
             }
-            // A light from the top left gives it depth.
+
             drawCircle(
-                Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = highlight), Color.Transparent),
-                    center = Offset(c.x - base * 0.35f, c.y - base * 0.4f),
-                    radius = base * 0.9f,
+                brush = Brush.radialGradient(
+                    0.0f to JarvisHotGold.copy(alpha = 0.20f + 0.16f * energy + 0.18f * voice),
+                    0.48f to JarvisGold.copy(alpha = 0.14f + 0.12f * energy),
+                    0.82f to JarvisAmber.copy(alpha = 0.06f + 0.06f * voice),
+                    1.0f to Color.Transparent,
+                    center = c,
+                    radius = radius * 1.06f,
                 ),
-                radius = base * 1.3f,
+                radius = radius * 1.06f,
                 center = c,
             )
+
+            if (phase == Phase.Connecting) {
+                val ringR = radius * 0.96f
+                rotate(sweepAngle, pivot = c) {
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            0.0f to Color.Transparent,
+                            0.45f to JarvisGold.copy(alpha = 0.85f),
+                            0.72f to JarvisHotGold,
+                            1.0f to Color.Transparent,
+                            center = c,
+                        ),
+                        startAngle = 0f,
+                        sweepAngle = 150f,
+                        useCenter = false,
+                        topLeft = Offset(c.x - ringR, c.y - ringR),
+                        size = Size(ringR * 2, ringR * 2),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            }
         }
 
-        // Thinking: an arc chasing round the outside.
-        if (phase == Phase.Connecting) {
-            val ring = base * 1.32f
-            rotate(t * 360f * 8) {
-                drawArc(
-                    Brush.sweepGradient(listOf(Color.Transparent, accent, Color.Transparent), c),
-                    startAngle = 0f,
-                    sweepAngle = 140f,
-                    useCenter = false,
-                    topLeft = Offset(c.x - ring, c.y - ring),
-                    size = Size(ring * 2, ring * 2),
-                    style = Stroke(width = 3 * density),
-                )
-            }
+        if (drawable != null) {
+            AndroidView(
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        isClickable = false
+                        isFocusable = false
+                        setOnTouchListener { _, _: MotionEvent -> false }
+                        setImageDrawable(drawable)
+                        (drawable as? AnimatedImageDrawable)?.apply {
+                            repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                            start()
+                        }
+                    }
+                },
+                update = { view ->
+                    if (view.drawable !== drawable) {
+                        view.setImageDrawable(drawable)
+                    }
+                    (view.drawable as? AnimatedImageDrawable)?.let { anim ->
+                        if (!anim.isRunning) anim.start()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize(0.92f)
+                    .graphicsLayer {
+                        scaleX = reactiveScale
+                        scaleY = reactiveScale
+                        alpha = 0.86f + 0.14f * energy
+                    },
+            )
         }
     }
 }
-
-private const val CYCLE_MS = 12_000
-private const val POINTS = 96

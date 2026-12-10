@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -140,12 +141,16 @@ fun HomeScreen(
 
         if (wake == WakeState.Off && !session) MicOffCard()
 
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            val orbSize = minOf(maxWidth, maxHeight, 310.dp)
             Orb(
                 phase = now.orb,
                 level = level,
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(orbSize)
                     .semantics { contentDescription = "${Branding.ASSISTANT_NAME}: ${now.title}" }
                     .clickable(remember { MutableInteractionSource() }, indication = null) {
                         when (state.phase) {

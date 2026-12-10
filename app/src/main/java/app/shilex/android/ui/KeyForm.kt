@@ -3,8 +3,10 @@ package app.shilex.android.ui
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,15 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -44,7 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -66,93 +66,74 @@ fun KeyForm(onSave: suspend (String) -> String?) {
     var problem by remember { mutableStateOf<String?>(null) }
     var verified by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf(false) }
+    var showGuide by remember { mutableStateOf(false) }
 
     val statusLabel = when {
-        checking -> "Verifying Connection…"
-        verified -> "Connected & Encrypted"
-        problem != null -> "Connection Failed"
-        key.isNotBlank() -> "Key Entered · Ready to Test"
-        else -> "Not Configured"
+        checking -> "TESTING"
+        verified -> "VERIFIED"
+        problem != null -> "FAILED"
+        key.isNotBlank() -> "READY"
+        else -> "NOT SET"
     }
     val statusColor = when {
-        checking -> Color(0xFFFFB454)
-        verified -> Color(0xFF34D399)
-        problem != null -> Color(0xFFFF6B6B)
-        key.isNotBlank() -> Color(0xFF4CD3EE)
-        else -> Color(0xFF8E9AAE)
+        checking -> HudPalette.Amber
+        verified -> HudPalette.Emerald
+        problem != null -> HudPalette.Coral
+        key.isNotBlank() -> HudPalette.Cyan
+        else -> HudPalette.TextMuted
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF131B29), Color(0xFF0E1420)),
-                ),
-                RoundedCornerShape(20.dp),
-            )
-            .border(1.dp, statusColor.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            .padding(18.dp),
+    HudGlassCard(
+        accent = statusColor,
+        highlighted = key.isNotBlank() || verified || problem != null,
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(18.dp),
     ) {
-        // Header + live connection status indicator pill
+        // Header row: clean title + concise mono status pill (zero collisions)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .background(Color(0xFF4CD3EE).copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                        .background(HudPalette.Cyan.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                        .border(1.dp, HudPalette.Cyan.copy(alpha = 0.28f), RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = Color(0xFF4CD3EE),
+                        tint = HudPalette.Cyan,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(11.dp))
                 Column {
                     Text(
-                        text = "AI Neural Core Key",
+                        text = "Gemini API Key",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFFE7ECF3),
-                        fontWeight = FontWeight.SemiBold,
+                        color = HudPalette.TextPrimary,
                     )
                     Text(
-                        text = "AES-256 Android Keystore Vault",
+                        text = "Encrypted in Android Keystore",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8E9AAE),
+                        color = HudPalette.TextMuted,
                     )
                 }
             }
-            Row(
-                modifier = Modifier
-                    .background(statusColor.copy(alpha = 0.14f), RoundedCornerShape(50))
-                    .border(1.dp, statusColor.copy(alpha = 0.4f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .background(statusColor, CircleShape),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = statusColor,
-                )
-            }
+            Spacer(Modifier.width(8.dp))
+            HudStatusBadge(text = statusLabel, color = statusColor)
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // API Key Input Field
+        // Sleek recessed API Key input
         OutlinedTextField(
             value = key,
             onValueChange = {
@@ -160,21 +141,34 @@ fun KeyForm(onSave: suspend (String) -> String?) {
                 problem = null
                 verified = false
             },
-            label = { Text("Gemini API key (AIza…)") },
-            placeholder = { Text("Paste your Google AI Studio API key") },
+            placeholder = {
+                Text(
+                    "AIzaSy… paste your key here",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFont),
+                    color = HudPalette.TextMuted,
+                )
+            },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = JetBrainsMonoFont,
+                color = HudPalette.TextPrimary,
+            ),
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
             visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = 4.dp),
+                ) {
                     TextButton(
                         onClick = { showKey = !showKey },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) {
                         Text(
-                            if (showKey) "Hide" else "Show",
+                            text = if (showKey) "HIDE" else "SHOW",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF4CD3EE),
+                            color = HudPalette.Cyan,
                         )
                     }
                     if (key.isNotEmpty()) {
@@ -189,7 +183,7 @@ fun KeyForm(onSave: suspend (String) -> String?) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = "Clear key",
-                                tint = Color(0xFF8E9AAE),
+                                tint = HudPalette.TextSecondary,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -197,13 +191,11 @@ fun KeyForm(onSave: suspend (String) -> String?) {
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF4CD3EE),
-                unfocusedBorderColor = Color(0xFF2A3445),
-                focusedLabelColor = Color(0xFF4CD3EE),
-                unfocusedLabelColor = Color(0xFF8E9AAE),
-                cursorColor = Color(0xFF4CD3EE),
-                focusedTextColor = Color(0xFFE7ECF3),
-                unfocusedTextColor = Color(0xFFE7ECF3),
+                focusedContainerColor = HudPalette.InputRecessed,
+                unfocusedContainerColor = HudPalette.InputRecessed,
+                focusedBorderColor = HudPalette.Cyan.copy(alpha = 0.85f),
+                unfocusedBorderColor = HudPalette.HairlineBright.copy(alpha = 0.7f),
+                cursorColor = HudPalette.Cyan,
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -212,13 +204,18 @@ fun KeyForm(onSave: suspend (String) -> String?) {
 
         Spacer(Modifier.height(10.dp))
 
-        // Action row: Paste API key button + Get a key at Google AI Studio button
+        // Crisp 2-button utility bar: Paste Key | Get Free Key
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalButton(
+            UtilityChipButton(
+                label = "Paste Key",
+                icon = PasteGlyph,
+                accent = HudPalette.Cyan,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("paste_api_key_button"),
                 onClick = {
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
@@ -230,55 +227,41 @@ fun KeyForm(onSave: suspend (String) -> String?) {
                         problem = "Clipboard is empty. Copy your API key first."
                     }
                 },
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = Color(0xFF1A2536),
-                    contentColor = Color(0xFF4CD3EE),
-                ),
-                shape = RoundedCornerShape(12.dp),
+            )
+            UtilityChipButton(
+                label = "Get Free Key",
+                icon = OpenLinkGlyph,
+                accent = HudPalette.TextPrimary,
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
-                    .testTag("paste_api_key_button"),
-            ) {
-                Text("Paste API Key", style = MaterialTheme.typography.labelLarge)
-            }
-
-            OutlinedButton(
+                    .testTag("get_api_key_button"),
                 onClick = {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_PAGE)))
                 },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE7ECF3)),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .testTag("get_api_key_button"),
-            ) {
-                Text("Get Key in Studio", style = MaterialTheme.typography.labelLarge)
-            }
+            )
         }
 
-        // Error or Verified status banner
+        // Inline feedback banner (error or verified)
         problem?.let { err ->
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFFF6B6B).copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .padding(12.dp),
+                    .background(HudPalette.Coral.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+                    .border(1.dp, HudPalette.Coral.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Info,
                     contentDescription = null,
-                    tint = Color(0xFFFF8A80),
-                    modifier = Modifier.size(18.dp),
+                    tint = HudPalette.Coral,
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = err,
-                    color = Color(0xFFFF8A80),
+                    color = HudPalette.Coral,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -289,21 +272,21 @@ fun KeyForm(onSave: suspend (String) -> String?) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF34D399).copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF34D399).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .padding(12.dp),
+                    .background(HudPalette.Emerald.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+                    .border(1.dp, HudPalette.Emerald.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = Color(0xFF34D399),
-                    modifier = Modifier.size(18.dp),
+                    tint = HudPalette.Emerald,
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Connection verified with Google Gemini and encrypted in your Keystore.",
-                    color = Color(0xFF34D399),
+                    text = "Verified with Google Gemini & locked in Keystore.",
+                    color = HudPalette.Emerald,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -311,8 +294,8 @@ fun KeyForm(onSave: suspend (String) -> String?) {
 
         Spacer(Modifier.height(14.dp))
 
-        // Test Connection & Save button (connected to original onSave action)
-        Button(
+        // Glowing Primary Action: Test Connection & Save Key
+        HudPrimaryButton(
             enabled = !checking && key.isNotBlank(),
             onClick = {
                 checking = true
@@ -324,87 +307,137 @@ fun KeyForm(onSave: suspend (String) -> String?) {
                     checking = false
                 }
             },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4CD3EE),
-                contentColor = Color(0xFF00222B),
-                disabledContainerColor = Color(0xFF1F2A3C),
-                disabledContentColor = Color(0xFF647287),
-            ),
-            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
                 .testTag("test_connection_save_button"),
         ) {
             if (checking) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = Color(0xFF00222B),
+                    color = Color(0xFF001F29),
                 )
                 Spacer(Modifier.width(10.dp))
-                Text("Testing Connection with Google…", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    text = "Verifying with Google…",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(0xFF001F29),
+                    fontWeight = FontWeight.Bold,
+                )
             } else {
-                Text("Test Connection & Save Key", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    text = "Test Connection & Save",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (key.isNotBlank()) Color(0xFF001F29) else HudPalette.TextMuted,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Setup instructions box
+        // Sleek collapsible setup guide (keeps Page 1 airy & uncluttered)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0A0E15).copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                .border(1.dp, Color(0xFF1F2836), RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .clip(RoundedCornerShape(13.dp))
+                .background(HudPalette.InputRecessed.copy(alpha = 0.72f))
+                .border(1.dp, HudPalette.Hairline, RoundedCornerShape(13.dp)),
         ) {
-            Text(
-                text = "QUICK SETUP INSTRUCTIONS",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFF4CD3EE),
-                fontWeight = FontWeight.SemiBold,
-            )
-            InstructionLine("1", "Tap \"Get Key in Studio\" to open Google AI Studio (aistudio.google.com/apikey).")
-            InstructionLine("2", "Create a free Gemini API key and copy it to your clipboard.")
-            InstructionLine("3", "Tap \"Paste API Key\" above, then \"Test Connection & Save Key\".")
-            Text(
-                text = "Your key stays encrypted on this device only. Offline voice commands and local phone control work even without a key.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF8E9AAE),
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showGuide = !showGuide }
+                    .padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "How to get a free Gemini API key",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = HudPalette.TextSecondary,
+                )
+                Icon(
+                    imageVector = if (showGuide) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (showGuide) "Hide instructions" else "Show instructions",
+                    tint = HudPalette.Cyan,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            AnimatedVisibility(visible = showGuide) {
+                Column(
+                    modifier = Modifier.padding(start = 13.dp, end = 13.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    GuideStep("1", "Tap Get Free Key to open Google AI Studio.")
+                    GuideStep("2", "Create a free API key and copy it.")
+                    GuideStep("3", "Return here, tap Paste Key, then Test Connection & Save.")
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun InstructionLine(number: String, text: String) {
+private fun UtilityChipButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(HudPalette.GlassElevated.copy(alpha = 0.9f), shape)
+            .border(1.dp, HudPalette.HairlineBright.copy(alpha = 0.65f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+            color = accent,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun GuideStep(number: String, text: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 2.dp)
                 .size(18.dp)
-                .background(Color(0xFF4CD3EE).copy(alpha = 0.16f), CircleShape),
+                .background(HudPalette.Cyan.copy(alpha = 0.14f), CircleShape)
+                .border(1.dp, HudPalette.Cyan.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = number,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFF4CD3EE),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                color = HudPalette.Cyan,
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(9.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFC5D0E0),
+            color = HudPalette.TextSecondary,
         )
     }
 }

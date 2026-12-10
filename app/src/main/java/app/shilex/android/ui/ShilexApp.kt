@@ -73,10 +73,10 @@ private fun Content(
     tab: Int,
     setTab: (Int) -> Unit,
 ) {
-    // No Gemini key is fine: voice navigation and local commands work without one.
+    // Show 3-step SetupFlowScreen until setup_completed = true (or when adding a key from Settings).
     if (!onboarded || (assistant.addingKey && !state.hasKey)) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Onboarding(assistant, state.hasKey) {
+        Box(Modifier.fillMaxSize()) {
+            SetupFlowScreen(assistant, state.hasKey) {
                 assistant.onboarded = true
                 assistant.addingKey = false
                 onOnboarded()
