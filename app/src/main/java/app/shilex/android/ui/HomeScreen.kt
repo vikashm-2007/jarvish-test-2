@@ -145,10 +145,14 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            val orbSize = minOf(maxWidth, maxHeight, 310.dp)
+            val orbSize = minOf(maxWidth, maxHeight, 260.dp)
+            val emotionHint = remember(state.lines, state.problem) {
+                state.lines.lastOrNull { !it.fromUser }?.text ?: state.problem
+            }
             Orb(
                 phase = now.orb,
                 level = level,
+                emotionHint = emotionHint,
                 modifier = Modifier
                     .size(orbSize)
                     .semantics { contentDescription = "${Branding.ASSISTANT_NAME}: ${now.title}" }

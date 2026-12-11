@@ -25,10 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shilex.android.assistant.AssistantViewModel
+import app.shilex.android.assistant.Phase
 import app.shilex.android.assistant.UiState
 import app.shilex.android.local.ActivityLog
 import app.shilex.android.local.LocalPhase
@@ -52,9 +54,23 @@ fun ShilexApp(assistant: AssistantViewModel) {
     var onboarded by rememberSaveable { mutableStateOf(assistant.onboarded) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
+    val effectivePhase = when (localPhase) {
+        LocalPhase.Listening -> Phase.Listening
+        LocalPhase.Doing -> Phase.Connecting
+        LocalPhase.Speaking -> Phase.Speaking
+        LocalPhase.Idle -> state.phase
+    }
+
     ShilexTheme {
         Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-            Content(assistant, state, localPhase, level, task, activity, wakeWord, onboarded, { onboarded = true }, tab) { tab = it }
+            Box(Modifier.fillMaxSize()) {
+                AmbientParticleBackdrop(
+                    phase = effectivePhase,
+                    level = level,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Content(assistant, state, localPhase, level, task, activity, wakeWord, onboarded, { onboarded = true }, tab) { tab = it }
+            }
         }
     }
 }
@@ -85,9 +101,9 @@ private fun Content(
         return
     }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f), tonalElevation = 0.dp) {
                 Tab.entries.forEach {
                     NavigationBarItem(
                         selected = tab == it.ordinal,

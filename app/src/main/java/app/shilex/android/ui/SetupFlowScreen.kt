@@ -107,6 +107,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.shilex.android.Branding
 import app.shilex.android.assistant.AssistantViewModel
+import app.shilex.android.assistant.Phase
 import app.shilex.android.control.ControlService
 import app.shilex.android.notify.NotificationWatch
 import app.shilex.android.orb.FloatingOrb
@@ -195,6 +196,11 @@ fun SetupFlowScreen(
                     )
                 },
         ) {
+            AmbientParticleBackdrop(
+                phase = Phase.Off,
+                level = 0f,
+                modifier = Modifier.fillMaxSize(),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
