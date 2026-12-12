@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,9 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.shilex.android.Branding
@@ -224,6 +228,8 @@ fun HomeScreen(
 /** One-tap phone actions; they run here, with no network. */
 @Composable
 private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<LocalCommand>) {
+    val dark = isSystemInDarkTheme()
+    val haptic = LocalHapticFeedback.current
     var torchOn by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<String?>(null) }
     // Learned favourites first, topped up with the defaults.
@@ -238,55 +244,136 @@ private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<Loc
         "Pause" to { LocalCommand.Media(MediaKey.Pause) },
     )
     val actions = (learned + defaults.filter { d -> learned.none { it.first.startsWith(d.first, ignoreCase = true) } }).take(4)
+    val chipShape = RoundedCornerShape(14.dp)
+    val chipBg = if (dark) Color(0xB8141B2D) else Color(0xECFFFFFF)
+    val chipBorder = if (dark) {
+        Brush.linearGradient(listOf(Color(0xFF4CD3EE).copy(alpha = 0.30f), Color(0xFFB399FF).copy(alpha = 0.24f)))
+    } else {
+        Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.18f)))
+    }
+
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             actions.forEach { (label, command) ->
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Surface.copy(alpha = 0.72f), MaterialTheme.shapes.small)
-                        .border(1.dp, Color(0xFFB399FF).copy(alpha = 0.22f), MaterialTheme.shapes.small)
-                        .clickable { answer = onQuick(command()) }
-                        .padding(vertical = 14.dp),
+                        .clip(chipShape)
+                        .background(chipBg, chipShape)
+                        .border(1.dp, chipBorder, chipShape)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            answer = onQuick(command())
+                        }
+                        .padding(vertical = 13.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                    )
                 }
             }
         }
-        answer?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
+        answer?.let {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .background(
+                        if (dark) Color(0x99141C2E) else Color(0xFFF0F6FA),
+                        RoundedCornerShape(12.dp),
+                    )
+                    .border(0.75.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
     }
 }
 
 @Composable
 private fun Recent(entries: List<ActivityLog.Entry>, onSeeAll: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("RECENT", style = MaterialTheme.typography.titleSmall, color = Muted, modifier = Modifier.weight(1f).padding(start = 4.dp))
-        TextButton(onClick = onSeeAll) { Text("See all") }
+    val dark = isSystemInDarkTheme()
+    val cardShape = RoundedCornerShape(22.dp)
+    val cardBg = if (dark) Color(0xB8121827) else Color(0xECFFFFFF)
+    val borderBrush = if (dark) {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color(0xFFB399FF).copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f)))
+    } else {
+        Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.16f), MaterialTheme.colorScheme.outlineVariant))
     }
-    if (entries.isEmpty()) {
-        Text("Nothing yet. What you ask shows up here.", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(start = 4.dp))
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(cardBg, cardShape)
+            .border(1.dp, borderBrush, cardShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "RECENT",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Muted,
+                modifier = Modifier.weight(1f).padding(start = 2.dp),
+            )
+            TextButton(onClick = onSeeAll) { Text("See all") }
+        }
+        if (entries.isEmpty()) {
+            Text(
+                "Nothing yet. What you ask shows up here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+                modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
+            )
+        } else {
+            entries.forEachIndexed { idx, entry ->
+                if (idx > 0) SettingDivider()
+                ActivityRow(entry)
+            }
+        }
     }
-    entries.forEach { ActivityRow(it) }
 }
 
 @Composable
 private fun Conversation(lines: List<Line>, modifier: Modifier) {
+    val dark = isSystemInDarkTheme()
     val list = rememberLazyListState()
     LaunchedEffect(lines.size, lines.lastOrNull()?.text) {
         if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex)
     }
     LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(lines, key = { it.id }) { line ->
+            val shape = RoundedCornerShape(18.dp)
+            val bubbleBg = if (line.fromUser) {
+                Brush.linearGradient(
+                    if (dark) listOf(Color(0xFF4CD3EE), Color(0xFF7B8BFF))
+                    else listOf(Color(0xFF00708A), Color(0xFF2D5FD6)),
+                )
+            } else {
+                Brush.linearGradient(
+                    if (dark) listOf(Color(0xC8141C2E), Color(0xB8182236))
+                    else listOf(Color(0xF5FFFFFF), Color(0xEEF2F6FB)),
+                )
+            }
+            val borderColor = if (line.fromUser) Color.Transparent else Color(0xFFB399FF).copy(alpha = 0.25f)
             Box(Modifier.fillMaxWidth(), contentAlignment = if (line.fromUser) Alignment.CenterEnd else Alignment.CenterStart) {
                 Text(
                     line.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (line.fromUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    color = if (line.fromUser) {
+                        if (dark) Color(0xFF04131B) else Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier
-                        .background(if (line.fromUser) Accent else Surface, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .clip(shape)
+                        .background(bubbleBg, shape)
+                        .border(0.8.dp, borderColor, shape)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
