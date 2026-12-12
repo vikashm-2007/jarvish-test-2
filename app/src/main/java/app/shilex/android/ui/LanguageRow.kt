@@ -22,7 +22,7 @@ fun LanguageRow(current: String, onChange: (String) -> Unit) {
     var value by remember { mutableStateOf(current) }
     InfoRow(
         "Reply language",
-        "Auto replies in the language you speak. Spoken \"yes, send it\" works in English and Hindi; in other languages tap Send. Applies to the next conversation.",
+        "Auto matches your spoken language. Voice \"yes, send it\" works in English & Hindi.",
     ) {
         Box {
             TextButton(onClick = { open = true }) { Text(Languages.label(value).substringBefore(" (")) }

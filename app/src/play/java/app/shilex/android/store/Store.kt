@@ -3,7 +3,6 @@ package app.shilex.android.store
 import android.app.Activity
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
 
@@ -29,18 +28,14 @@ object Store {
 
     fun buy(activity: Activity): String? = passFor(activity).buy(activity)
 
-    fun updateConsent(activity: Activity) = Ads.updateConsent(activity)
+    fun updateConsent(activity: Activity) = Unit
 
-    fun privacyOptionsRequired(context: Context): Boolean = Ads.privacyOptionsRequired(context)
+    fun privacyOptionsRequired(context: Context): Boolean = false
 
-    fun showPrivacyOptions(activity: Activity) = Ads.showPrivacyOptions(activity)
+    fun showPrivacyOptions(activity: Activity) = Unit
 
-    const val ADS = true
+    const val ADS = false
 
-    /** A banner on JARVIS's Activity page (see [Ads.Banner]); none for pass holders. */
     @Composable
-    fun AdBanner(quiet: Boolean, modifier: Modifier = Modifier) {
-        val adFree = state.collectAsState().value.adFree
-        Ads.Banner(quiet, adFree, modifier)
-    }
+    fun AdBanner(quiet: Boolean, modifier: Modifier = Modifier) = Unit
 }

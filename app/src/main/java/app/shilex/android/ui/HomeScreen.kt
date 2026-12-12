@@ -40,6 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -145,7 +148,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            val orbSize = minOf(maxWidth, maxHeight, 260.dp)
+            val orbSize = minOf(maxWidth, maxHeight, 288.dp)
             val emotionHint = remember(state.lines, state.problem) {
                 state.lines.lastOrNull { !it.fromUser }?.text ?: state.problem
             }
@@ -188,12 +191,24 @@ fun HomeScreen(
             Recent(activity.take(2), onSeeActivity)
         }
 
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val live = now.live
             TypeField(Modifier.weight(1f))
             FilledIconButton(
                 onClick = { if (live) onStop() else startListening() },
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier
+                    .size(64.dp)
+                    .border(
+                        width = 1.5.dp,
+                        brush = Brush.linearGradient(
+                            colors = if (live) {
+                                listOf(Color(0xFFB399FF), Color(0xFF4CD3EE))
+                            } else {
+                                listOf(Color(0xFF4CD3EE).copy(alpha = 0.65f), Color(0xFFB399FF).copy(alpha = 0.65f))
+                            },
+                        ),
+                        shape = RoundedCornerShape(50),
+                    ),
                 colors = if (live) {
                     IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
                 } else {
@@ -229,8 +244,9 @@ private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<Loc
                 Box(
                     Modifier
                         .weight(1f)
-                        .background(Surface, MaterialTheme.shapes.small)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(Surface.copy(alpha = 0.72f), MaterialTheme.shapes.small)
+                        .border(1.dp, Color(0xFFB399FF).copy(alpha = 0.22f), MaterialTheme.shapes.small)
                         .clickable { answer = onQuick(command()) }
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,

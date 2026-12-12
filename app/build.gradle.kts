@@ -52,18 +52,8 @@ android {
         }
     }
 
-    // Two distributions of the same app (same applicationId, so settings and keys carry over):
-    //  github: the signed APK from GitHub releases. Ads, but no Play purchase (it can't work there),
-    //          Gemini may operate the screen step by step after the user's Allow (sideloaded, opt-in).
-    //  play:   Google Play. Occasional ads with a ₹99 ad-free pass; Gemini never operates the
-    //          screen through Accessibility (Play forbids AI agents doing so); voice navigation stays.
-    // AdMob, both builds. Google's published test IDs; real ones come from ~/.gradle/gradle.properties
-    // (ADMOB_APP_ID, ADMOB_BANNER_ID, ADMOB_INTERSTITIAL_ID), never the repo.
-    fun admob(name: String, test: String) = providers.gradleProperty(name).orNull ?: test
-    defaultConfig.manifestPlaceholders["admobAppId"] = admob("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
-    defaultConfig.buildConfigField("String", "ADMOB_BANNER_ID", "\"${admob("ADMOB_BANNER_ID", "ca-app-pub-3940256099942544/9214589741")}\"")
-    defaultConfig.buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${admob("ADMOB_INTERSTITIAL_ID", "ca-app-pub-3940256099942544/1033173712")}\"")
-    defaultConfig.buildConfigField("boolean", "ADS", "true")
+    // Ads disabled.
+    defaultConfig.buildConfigField("boolean", "ADS", "false")
     defaultConfig.buildConfigField("boolean", "PLAY_BILLING", "false")
     defaultConfig.buildConfigField("boolean", "AI_SCREEN_CONTROL", "true")
     defaultConfig.buildConfigField("String", "STORE", "\"github\"")
@@ -114,9 +104,9 @@ dependencies {
     // Usage statistics (opt-in, allowlisted events only; see data/UsageStats).
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
-    // Ads and Google's consent form
-    implementation(libs.play.services.ads)
-    implementation(libs.ump)
+    // Ads and consent SDKs removed (ad-free app).
+    // implementation(libs.play.services.ads)
+    // implementation(libs.ump)
     // Camera Vision (CameraX + ML Kit on-device OCR, QR/barcode, image labeling).
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

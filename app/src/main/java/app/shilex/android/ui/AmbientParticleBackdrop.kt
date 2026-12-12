@@ -37,11 +37,13 @@ private class AmbientParticle(
     val phase0: Float,
     val colorSlot: Int,
     val isStar: Boolean,
+    val depth: Float, // 0.35f far -> 1.0f near
 )
 
 /**
- * Subtle full-app floating pastel-lavender & cyan bokeh atmosphere matching the JARVIS buddy.
- * Placed behind app screens so glowing motes drift naturally across every screen without hurting legibility.
+ * Full-screen living particle & aurora atmosphere matching the JARVIS lavender buddy.
+ * Multi-depth pastel-lavender, cyan, and pearl-white bokeh motes + twinkling star sparkles drift
+ * organically behind every screen in the app and react live to JARVIS voice states.
  */
 @Composable
 fun AmbientParticleBackdrop(
@@ -65,25 +67,27 @@ fun AmbientParticleBackdrop(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 28_000, easing = LinearEasing),
+            animation = tween(durationMillis = 30_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "bg_cycle",
     )
 
     val particles = remember {
-        Array(28) { i ->
+        Array(42) { i ->
             val f = i.toFloat()
+            val depth = 0.40f + ((i * 29) % 60) / 100f
             AmbientParticle(
-                xFrac = ((i * 37 + 13) % 96) / 100f + 0.02f,
-                yOffset = ((i * 53 + 7) % 100) / 100f,
-                radiusDp = 2.5f + (i % 5) * 1.4f + if (i % 7 == 0) 4.5f else 0f,
-                driftAmpX = 0.020f + (i % 4) * 0.010f,
+                xFrac = ((i * 41 + 11) % 94) / 100f + 0.03f,
+                yOffset = ((i * 59 + 17) % 100) / 100f,
+                radiusDp = (2.0f + (i % 5) * 1.35f + if (i % 9 == 0) 4.2f else 0f) * depth,
+                driftAmpX = (0.018f + (i % 4) * 0.011f) * depth,
                 speedY = 1 + (i % 3),
                 freqX = 1 + (i % 2),
                 phase0 = (f * 1.618f) % FULL_TURN,
                 colorSlot = i % 3,
                 isStar = i % 4 == 0,
+                depth = depth,
             )
         }
     }
@@ -93,22 +97,41 @@ fun AmbientParticleBackdrop(
 
         val tau = cycle * FULL_TURN
         val lavColor = lerp(Color(0xFFB399FF), Color(0xFF4CD3EE), listenMix * 0.65f)
-        val cyanColor = lerp(Color(0xFF4CD3EE), Color(0xFF34D399), listenMix * 0.60f)
-        val warmColor = lerp(Color(0xFFE5DCFF), Color(0xFFFFB454), thinkMix * 0.72f)
-        val energyBoost = 1f + 0.35f * maxOf(listenMix, speakMix) + 0.30f * voice * speakMix
-        val baseAlphaScale = (if (darkTheme) 1f else 0.55f) * energyBoost
+        val cyanColor = lerp(Color(0xFF4CD3EE), Color(0xFF34D399), listenMix * 0.62f)
+        val warmColor = lerp(Color(0xFFE8DFFF), Color(0xFFFFB454), thinkMix * 0.72f)
+        val energyBoost = 1f + 0.36f * maxOf(listenMix, speakMix) + 0.34f * voice * speakMix
+        val baseAlphaScale = (if (darkTheme) 1f else 0.56f) * energyBoost
 
-        // Soft corner/top ambient aura mist
-        val topGlowAlpha = (if (darkTheme) 0.10f else 0.07f) * (1f + 0.4f * maxOf(listenMix, speakMix))
+        // Soft drifting cosmic-aurora glow pools across top & bottom corners
+        val mistAlpha = (if (darkTheme) 0.14f else 0.07f) * (1f + 0.35f * maxOf(listenMix, speakMix))
+        val topFocus = Offset(
+            size.width * (0.5f + 0.14f * sin(tau)),
+            size.height * 0.28f,
+        )
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to lavColor.copy(alpha = topGlowAlpha),
+                0.0f to lavColor.copy(alpha = mistAlpha),
+                0.55f to lavColor.copy(alpha = mistAlpha * 0.35f),
                 1.0f to Color.Transparent,
-                center = Offset(size.width * 0.5f, size.height * 0.32f),
-                radius = size.maxDimension * 0.65f,
+                center = topFocus,
+                radius = size.maxDimension * 0.62f,
             ),
-            radius = size.maxDimension * 0.65f,
-            center = Offset(size.width * 0.5f, size.height * 0.32f),
+            radius = size.maxDimension * 0.62f,
+            center = topFocus,
+        )
+        val bottomFocus = Offset(
+            size.width * (0.28f + 0.20f * cos(tau)),
+            size.height * 0.82f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                0.0f to cyanColor.copy(alpha = mistAlpha * 0.65f),
+                1.0f to Color.Transparent,
+                center = bottomFocus,
+                radius = size.maxDimension * 0.48f,
+            ),
+            radius = size.maxDimension * 0.48f,
+            center = bottomFocus,
         )
 
         for (i in particles.indices) {
@@ -117,10 +140,9 @@ fun AmbientParticleBackdrop(
             val px = size.width * (p.xFrac + sin(tau * p.freqX + p.phase0) * p.driftAmpX)
             val py = size.height * yProgress
 
-            // Smooth vertical edge fade at top and bottom of screen
             val edgeFade = sin(yProgress * PI.toFloat()).coerceIn(0f, 1f)
-            val twinkle = 0.55f + 0.45f * sin(tau * 4f + p.phase0 * 2f)
-            val alpha = (0.28f * edgeFade * twinkle * baseAlphaScale).coerceIn(0f, 0.62f)
+            val twinkle = 0.52f + 0.48f * sin(tau * 4f + p.phase0 * 2f)
+            val alpha = (0.38f * p.depth * edgeFade * twinkle * baseAlphaScale).coerceIn(0f, 0.78f)
             if (alpha <= 0.01f) continue
 
             val baseCol = when (p.colorSlot) {
@@ -128,34 +150,34 @@ fun AmbientParticleBackdrop(
                 1 -> cyanColor
                 else -> warmColor
             }
-            val rPx = p.radiusDp * density * (1f + 0.14f * voice * speakMix)
+            val rPx = p.radiusDp * density * (1f + 0.16f * voice * speakMix)
             val pos = Offset(px, py)
 
-            // Soft bokeh glow halo
+            // Luminous bokeh halo
             drawCircle(
                 brush = Brush.radialGradient(
-                    0.0f to baseCol.copy(alpha = alpha * 0.52f),
-                    0.55f to baseCol.copy(alpha = alpha * 0.18f),
+                    0.0f to baseCol.copy(alpha = (alpha * 0.62f).coerceAtMost(0.70f)),
+                    0.50f to baseCol.copy(alpha = (alpha * 0.22f).coerceAtMost(0.35f)),
                     1.0f to Color.Transparent,
                     center = pos,
-                    radius = rPx * 2.8f,
+                    radius = rPx * 3.1f,
                 ),
-                radius = rPx * 2.8f,
+                radius = rPx * 3.1f,
                 center = pos,
             )
 
             if (p.isStar) {
-                val starLen = rPx * (1.2f + 0.5f * twinkle)
-                val stroke = (1.1f * density).coerceAtLeast(1.5f)
+                val starLen = rPx * (1.25f + 0.55f * twinkle)
+                val stroke = (1.15f * density * p.depth).coerceAtLeast(1.4f)
                 drawLine(
-                    color = baseCol.copy(alpha = (alpha * 1.15f).coerceAtMost(0.75f)),
+                    color = baseCol.copy(alpha = (alpha * 1.15f).coerceAtMost(0.85f)),
                     start = Offset(px - starLen, py),
                     end = Offset(px + starLen, py),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
-                    color = Color.White.copy(alpha = (alpha * 0.95f).coerceAtMost(0.75f)),
+                    color = Color.White.copy(alpha = (alpha * 0.95f).coerceAtMost(0.85f)),
                     start = Offset(px, py - starLen),
                     end = Offset(px, py + starLen),
                     strokeWidth = stroke,
@@ -163,8 +185,8 @@ fun AmbientParticleBackdrop(
                 )
             } else {
                 drawCircle(
-                    color = baseCol.copy(alpha = (alpha * 0.90f).coerceAtMost(0.65f)),
-                    radius = rPx * 0.65f,
+                    color = Color.White.copy(alpha = (alpha * 0.72f).coerceAtMost(0.68f)),
+                    radius = rPx * 0.48f,
                     center = pos,
                 )
             }

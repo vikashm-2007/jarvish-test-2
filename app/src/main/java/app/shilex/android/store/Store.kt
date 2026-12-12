@@ -8,26 +8,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * GitHub APK: the same AdMob ads as the Play build ([Ads]), but no ad-free pass: Play Billing
- * only works for apps installed from Google Play, so no Buy button is shown that couldn't work.
+ * GitHub APK: ad-free build.
  */
 object Store {
-    val state: StateFlow<PassState> = MutableStateFlow(PassState(adFree = false, canBuy = false))
+    val state: StateFlow<PassState> = MutableStateFlow(PassState(adFree = true, canBuy = false))
 
     fun start(context: Context) = Unit
 
     fun refresh(context: Context) = Unit
 
-    fun buy(activity: Activity): String? = "The ad-free pass is sold in the Google Play version."
+    fun buy(activity: Activity): String? = null
 
-    fun updateConsent(activity: Activity) = Ads.updateConsent(activity)
+    fun updateConsent(activity: Activity) = Unit
 
-    fun privacyOptionsRequired(context: Context): Boolean = Ads.privacyOptionsRequired(context)
+    fun privacyOptionsRequired(context: Context): Boolean = false
 
-    fun showPrivacyOptions(activity: Activity) = Ads.showPrivacyOptions(activity)
+    fun showPrivacyOptions(activity: Activity) = Unit
 
-    const val ADS = true
+    const val ADS = false
 
     @Composable
-    fun AdBanner(quiet: Boolean, modifier: Modifier = Modifier) = Ads.Banner(quiet, adFree = false, modifier)
+    fun AdBanner(quiet: Boolean, modifier: Modifier = Modifier) = Unit
 }

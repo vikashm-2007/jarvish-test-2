@@ -46,8 +46,6 @@ fun ActivityScreen(entries: List<ActivityLog.Entry>, onClear: () -> Unit, quiet:
                 }
             }
         }
-        // A natural break, away from buttons; Play build only, never during a command.
-        app.shilex.android.store.Store.AdBanner(quiet = quiet)
     }
 }
 

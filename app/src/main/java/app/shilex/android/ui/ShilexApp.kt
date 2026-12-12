@@ -3,20 +3,9 @@ package app.shilex.android.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,8 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shilex.android.assistant.AssistantViewModel
 import app.shilex.android.assistant.Phase
@@ -36,11 +23,11 @@ import app.shilex.android.local.ActivityLog
 import app.shilex.android.local.LocalPhase
 import app.shilex.android.task.Task
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Filled.Home),
-    Automations("Automations", Icons.Filled.Star),
-    Activity("Activity", Icons.Filled.List),
-    Settings("Settings", Icons.Filled.Settings),
+private enum class Tab(val item: IphoneTabItem) {
+    Home(IphoneTabItem("Home", "nav_tab_home", IphoneTabIcons.HomeFilled, IphoneTabIcons.HomeOutline)),
+    Automations(IphoneTabItem("Automations", "nav_tab_automations", IphoneTabIcons.SparklesFilled, IphoneTabIcons.SparklesOutline)),
+    Activity(IphoneTabItem("Activity", "nav_tab_activity", IphoneTabIcons.ActivityFilled, IphoneTabIcons.ActivityOutline)),
+    Settings(IphoneTabItem("Settings", "nav_tab_settings", IphoneTabIcons.SettingsFilled, IphoneTabIcons.SettingsOutline)),
 }
 
 @Composable
@@ -103,17 +90,11 @@ private fun Content(
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f), tonalElevation = 0.dp) {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        selected = tab == it.ordinal,
-                        onClick = { setTab(it.ordinal) },
-                        icon = { Icon(it.icon, contentDescription = null) },
-                        label = { Text(it.label) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
-                    )
-                }
-            }
+            IphoneTabBar(
+                items = remember { Tab.entries.map { it.item } },
+                selectedIndex = tab,
+                onSelect = setTab,
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

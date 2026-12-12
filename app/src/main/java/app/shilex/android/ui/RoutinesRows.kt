@@ -13,7 +13,7 @@ import app.shilex.android.learn.RoutineKeys
 import app.shilex.android.learn.Routines
 import app.shilex.android.local.RoutineTalk
 
-/** Settings → Personalization → Learn my routines (opt-in), what it knows, and forgetting it. */
+/** Settings → Memory & Personalization: learn routines, pause/enable, and forget saved shortcuts. */
 @Composable
 fun RoutinesRows() {
     val context = LocalContext.current
@@ -24,23 +24,28 @@ fun RoutinesRows() {
     fun summary(): String {
         val r = book.routines().map { RoutineTalk.describe(it.app, it.action) }
         val p = book.aliases().map { "\"${it.key}\" = ${RoutineKeys.describe(it.value)}" }
-        return (r + p).joinToString("; ").ifEmpty { "Nothing yet." }
+        return (r + p).joinToString("; ").ifEmpty { "Nothing learned yet." }
     }
     var known by remember { mutableStateOf(summary()) }
     SwitchRow(
         "Learn my routines",
-        "Remembers only which commands you use one after another (like open YouTube, then show numbers), on this phone, " +
-            "to offer shortcuts; it asks before doing anything new. Say \"stop learning\" or \"what have you learned about me?\"",
+        "Spots command sequences on this phone and suggests shortcuts (asks before running).",
         learning,
     ) {
         learning = it
         settings.routinesLearning = it
     }
-    SwitchRow("Use my routines and phrases", "Turn off to pause them without forgetting. Say \"turn off my routines\".", on) {
+    SettingDivider()
+    SwitchRow(
+        "Use saved routines & phrases",
+        "Pause your custom shortcuts anytime without deleting them.",
+        on,
+    ) {
         on = it
         settings.routinesOn = it
     }
-    InfoRow("Routines and phrases", known) {
+    SettingDivider()
+    InfoRow("Learned routines & phrases", known) {
         TextButton(onClick = {
             book.forgetAll()
             known = summary()

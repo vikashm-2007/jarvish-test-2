@@ -19,14 +19,24 @@ import androidx.compose.ui.unit.dp
 import app.shilex.android.data.Settings
 import app.shilex.android.local.ListenWindow
 
-/** Settings → Voice control: how long JARVIS keeps listening for the next command. */
+/** Settings → Voice & Hands-free: how long JARVIS keeps listening for the next command. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListenTimeRow() {
     val settings = Settings(LocalContext.current)
     var seconds by remember { mutableIntStateOf(settings.listenSeconds) }
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text("How long should JARVIS wait for my next command?", style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.padding(vertical = 10.dp)) {
+        Text("Follow-up listening window", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (seconds == 0) {
+                "Mic stays open after \"Hey Jarvis\" until you tell it to stop."
+            } else {
+                "Waits $seconds seconds between follow-up commands before returning to wake-word standby."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted,
+            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ListenWindow.CHOICES.forEach { choice ->
                 FilterChip(
@@ -35,18 +45,9 @@ fun ListenTimeRow() {
                         seconds = choice
                         settings.listenSeconds = choice
                     },
-                    label = { Text(if (choice == 0) "Never" else "$choice seconds") },
+                    label = { Text(if (choice == 0) "Always" else "${choice}s") },
                 )
             }
         }
-        Text(
-            if (seconds == 0) {
-                "After ‘Hey Jarvis,’ the microphone stays active until you tell Jarvis to stop."
-            } else {
-                "After ‘Hey Jarvis,’ give commands one after another. If you say nothing for $seconds seconds, a short tone " +
-                    "plays and JARVIS waits for ‘Hey Jarvis’ again. The time pauses while you speak and while it answers."
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }

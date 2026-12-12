@@ -55,8 +55,8 @@ fun ControlCard(modifier: Modifier = Modifier, showWhenOn: Boolean = false) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-            .padding(12.dp),
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
     ) {
         Text("Phone control is off", color = Accent, fontSize = 15.sp)
         Text(

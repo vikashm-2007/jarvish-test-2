@@ -82,9 +82,9 @@ private fun detectSpeakMood(hint: String?): BuddySpeakMood? {
 /**
  * JARVIS 3D pastel-lavender AI buddy:
  * - Two aligned 3D matte-clay poses (resting + joyful waving arm) with seamless pop transitions
- * - Big glossy Pixar eyes with internal lavender iris reflection, crisp catchlights, natural blinking,
- *   joyful ^ ^ squints, peaceful rest lids, winks, conditional expressive eyebrows, and rosy blush
- * - Live voice-reactive coral-tongue talking mouth + dynamic hover squash-and-stretch
+ * - Big glossy Pixar eyes with internal lavender iris reflection, crisp catchlights, blinking,
+ *   joyful ^ ^ squints, peaceful Zzz sleep lids, winks, conditional expressive eyebrows, and blush
+ * - Floating heart & sparkle pops, live coral-tongue talking mouth, and squash-and-stretch bounce
  */
 @Composable
 fun Orb(
@@ -102,7 +102,6 @@ fun Orb(
     val blinkAnim = remember { Animatable(0f) }
     val popBounce = remember { Animatable(0f) }
 
-    // Crisp anticipation pop when phase changes
     LaunchedEffect(phase) {
         popBounce.snapTo(-0.08f)
         popBounce.animateTo(
@@ -111,7 +110,6 @@ fun Orb(
         )
     }
 
-    // Natural organic blinking
     LaunchedEffect(phase) {
         while (true) {
             val waitMs = when (phase) {
@@ -131,7 +129,6 @@ fun Orb(
         }
     }
 
-    // Cycle expressive idle moods in Standby
     LaunchedEffect(phase) {
         if (phase != Phase.Off) {
             idleMoodIdx = 0
@@ -148,12 +145,11 @@ fun Orb(
         var step = 0
         while (true) {
             idleMoodIdx = sequence[step % sequence.size].ordinal
-            delay(if (step % 2 == 1) 2500L else 3200L)
+            delay(if (step % 2 == 1) 2600L else 3200L)
             step++
         }
     }
 
-    // Cycle conversational emotions while Speaking
     LaunchedEffect(phase) {
         if (phase != Phase.Speaking) {
             speakMoodIdx = 0
@@ -204,7 +200,6 @@ fun Orb(
         else -> 0f
     }
 
-    // Emotional targets
     val targetTilt = when (phase) {
         Phase.Off -> when (idleMood) {
             BuddyIdleMood.CuriousSmile -> -5f
@@ -307,12 +302,12 @@ fun Orb(
     val tongueClip = remember { Path() }
     val eyeArcPath = remember { Path() }
     val browPath = remember { Path() }
+    val propPath = remember { Path() }
 
     Canvas(modifier = modifier) {
         val minDim = size.minDimension
         if (minDim <= 2f) return@Canvas
 
-        // Gentle zero-gravity floating hover + cheerful wave wiggle + squash-and-stretch
         val floatWave = sin(tau * 4f)
         val waveHop = -sin(wave * PI.toFloat()) * minDim * 0.022f
         val waveWiggle = sin(tau * 14f) * 2.8f * wave
@@ -336,13 +331,13 @@ fun Orb(
             else -> Color(0xFFB399FF)
         }
 
-        // 1. Soft Ambient Halo directly behind the buddy silhouette
+        // 1. Soft Ambient Rim Aura behind the buddy silhouette
         if (darkTheme) {
-            val auraR = side * (0.58f + 0.06f * vocal)
+            val auraR = side * (0.60f + 0.06f * vocal)
             drawCircle(
                 brush = Brush.radialGradient(
-                    0.0f to auraTint.copy(alpha = 0.36f + 0.16f * speakMix + 0.22f * listenMix),
-                    0.55f to auraTint.copy(alpha = 0.16f + 0.10f * vocal),
+                    0.0f to auraTint.copy(alpha = 0.42f + 0.18f * speakMix + 0.22f * listenMix),
+                    0.50f to auraTint.copy(alpha = 0.18f + 0.10f * vocal),
                     1.0f to Color.Transparent,
                     center = c,
                     radius = auraR,
@@ -356,8 +351,8 @@ fun Orb(
         if (vocal > 0.08f && (listenMix > 0.05f || speakMix > 0.05f)) {
             for (k in 0..1) {
                 val rp = (cycle * 8f + k * 0.5f) % 1f
-                val rippleR = side * (0.40f + rp * (0.12f + 0.05f * vocal))
-                val rippleAlpha = (1f - rp) * (1f - rp) * (0.44f * vocal)
+                val rippleR = side * (0.40f + rp * (0.14f + 0.05f * vocal))
+                val rippleAlpha = (1f - rp) * (1f - rp) * (0.46f * vocal)
                 drawCircle(
                     color = auraTint.copy(alpha = rippleAlpha),
                     radius = rippleR,
@@ -367,15 +362,15 @@ fun Orb(
             }
         }
 
-        // 2. Soft Ground Shadow below the floating buddy
+        // 2. Soft Ground Shadow + subtle purple reflection tint
         val shadowScale = 1f - (floatWave * 0.08f + abs(waveHop / minDim) * 0.5f)
         val shadowY = center.y + side * 0.405f
-        val shadowW = side * 0.46f * shadowScale
-        val shadowH = side * 0.09f * shadowScale
+        val shadowW = side * 0.48f * shadowScale
+        val shadowH = side * 0.092f * shadowScale
         drawOval(
             brush = Brush.radialGradient(
-                0.0f to Color(if (darkTheme) 0x72000000 else 0x2A3F2D66),
-                0.65f to Color(if (darkTheme) 0x24000000 else 0x103F2D66),
+                0.0f to if (darkTheme) Color(0x552E1E55) else Color(0x2C3F2D66),
+                0.65f to if (darkTheme) Color(0x22100B22) else Color(0x103F2D66),
                 1.0f to Color.Transparent,
                 center = Offset(center.x, shadowY),
                 radius = shadowW * 0.55f,
@@ -393,7 +388,6 @@ fun Orb(
                 val dstOffset = IntOffset(dstLeft, dstTop)
                 val dstSize = IntSize(dstDim, dstDim)
 
-                // Zero-ghosting crossfade between resting pose and joyful waving pose
                 val restAlpha = (1f - ((wave - 0.5f) * 2f).coerceIn(0f, 1f))
                 if (restAlpha > 0.01f) {
                     drawImage(
@@ -412,7 +406,7 @@ fun Orb(
                     )
                 }
 
-                // Calibrated Pixar kawaii face proportions: big glossy eyes + cozy lower smile cluster
+                // Calibrated Pixar kawaii face cluster
                 val faceCenter = Offset(
                     c.x + gazeX * side * 0.048f,
                     c.y - side * 0.048f + gazeY * side * 0.036f,
@@ -425,13 +419,13 @@ fun Orb(
                 // Rosy cheek blush
                 if (blush > 0.04f) {
                     val blushY = faceCenter.y + side * 0.062f
-                    val blushW = side * 0.076f
-                    val blushH = side * 0.040f
+                    val blushW = side * 0.078f
+                    val blushH = side * 0.042f
                     for (sideDir in listOf(-1f, 1f)) {
                         val bx = faceCenter.x + sideDir * (eyeSpacing * 1.24f)
                         drawOval(
                             brush = Brush.radialGradient(
-                                0.0f to blushPink.copy(alpha = 0.46f * blush),
+                                0.0f to blushPink.copy(alpha = 0.48f * blush),
                                 1.0f to Color.Transparent,
                                 center = Offset(bx, blushY),
                                 radius = blushW * 0.72f,
@@ -573,7 +567,7 @@ fun Orb(
                     )
                 }
 
-                // Joyful action motion lines + mini star beside raised waving hand
+                // Joyful action motion lines + floating heart pop beside raised waving hand
                 if (wave > 0.35f) {
                     val sparkPulse = 0.80f + 0.20f * sin(tau * 18f)
                     val sparkColor = Color(0xFFBBA6FF).copy(alpha = 0.92f * wave)
@@ -596,6 +590,42 @@ fun Orb(
             }
         }
 
+        // Floating Mini Heart prop during Joyful / Wink / Excited moods
+        val heartMix = maxOf(happyEyes, wink * 0.85f, wave * 0.75f).coerceIn(0f, 1f)
+        if (heartMix > 0.35f) {
+            val hProg = (cycle * 6f) % 1f
+            val hAlpha = sin(hProg * PI.toFloat()).coerceIn(0f, 1f) * heartMix
+            val hCenter = Offset(
+                c.x - side * 0.34f - sin(tau * 6f) * side * 0.02f,
+                c.y - side * (0.24f + hProg * 0.14f),
+            )
+            drawMiniHeart(
+                path = propPath,
+                center = hCenter,
+                size = side * (0.042f + 0.014f * sin(hProg * PI.toFloat())),
+                color = blushPink.copy(alpha = hAlpha.coerceIn(0f, 0.95f)),
+            )
+        }
+
+        // Animated Floating "Zzz" during PeacefulRest
+        if (sleepy > 0.35f) {
+            for (zIdx in 0..2) {
+                val zp = (cycle * 4f + zIdx * 0.33f) % 1f
+                val zAlpha = sin(zp * PI.toFloat()).coerceIn(0f, 1f) * sleepy
+                val zCenter = Offset(
+                    c.x + side * (0.24f + zp * 0.14f),
+                    c.y - side * (0.24f + zp * 0.20f),
+                )
+                drawSleepyZ(
+                    path = propPath,
+                    center = zCenter,
+                    size = side * (0.028f + zp * 0.022f),
+                    strokeW = side * 0.009f,
+                    color = Color(0xFFD7C8FF).copy(alpha = zAlpha.coerceIn(0f, 0.95f)),
+                )
+            }
+        }
+
         // Animated 3-dot thought bubble when Connecting
         if (thinkMix > 0.05f) {
             for (dIdx in 0..2) {
@@ -613,6 +643,51 @@ fun Orb(
             }
         }
     }
+}
+
+private fun DrawScope.drawMiniHeart(
+    path: Path,
+    center: Offset,
+    size: Float,
+    color: Color,
+) {
+    path.rewind()
+    val w = size * 0.55f
+    val h = size * 0.52f
+    path.moveTo(center.x, center.y + h * 0.85f)
+    path.cubicTo(
+        center.x - w * 1.4f, center.y + h * 0.1f,
+        center.x - w * 1.1f, center.y - h * 0.95f,
+        center.x, center.y - h * 0.30f,
+    )
+    path.cubicTo(
+        center.x + w * 1.1f, center.y - h * 0.95f,
+        center.x + w * 1.4f, center.y + h * 0.1f,
+        center.x, center.y + h * 0.85f,
+    )
+    path.close()
+    drawPath(path = path, color = color)
+}
+
+private fun DrawScope.drawSleepyZ(
+    path: Path,
+    center: Offset,
+    size: Float,
+    strokeW: Float,
+    color: Color,
+) {
+    path.rewind()
+    val hw = size * 0.45f
+    val hh = size * 0.5f
+    path.moveTo(center.x - hw, center.y - hh)
+    path.lineTo(center.x + hw, center.y - hh)
+    path.lineTo(center.x - hw, center.y + hh)
+    path.lineTo(center.x + hw, center.y + hh)
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
 }
 
 private fun DrawScope.drawBuddyBrow(
@@ -673,7 +748,6 @@ private fun DrawScope.drawBuddyEye(
     val curRx = rx * (1f - abs(gazeX) * 0.10f)
     val curRy = ry * openScale
 
-    // Glossy espresso-dark oval eye with subtle 3D lavender lower iris bounce light
     drawOval(
         brush = Brush.radialGradient(
             0.0f to Color(0xFF47313B),
@@ -687,7 +761,6 @@ private fun DrawScope.drawBuddyEye(
     )
 
     if (openScale > 0.45f) {
-        // Soft bottom-left Pixar eye bounce reflection
         drawOval(
             brush = Brush.radialGradient(
                 0.0f to Color(0x558B6EC9),
@@ -700,7 +773,6 @@ private fun DrawScope.drawBuddyEye(
         )
     }
 
-    // Crisp bright white Pixar catchlights
     if (openScale > 0.35f) {
         val glintR = curRx * (0.33f + excitedBoost * 0.12f)
         val glintPos = Offset(
