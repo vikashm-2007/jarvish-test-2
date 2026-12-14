@@ -51,6 +51,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hands_free", false)
         set(value) = prefs.edit().putBoolean("hands_free", value).apply()
 
+    /** Reply only to the enrolled owner voiceprint and ignore everyone else. */
+    var onlyMyVoice: Boolean
+        get() = prefs.getBoolean("only_my_voice", false)
+        set(value) = prefs.edit().putBoolean("only_my_voice", value).apply()
+
+    /** Tighter speaker threshold for blocking similar voices and TV dialogue. */
+    var voiceLockStrict: Boolean
+        get() = prefs.getBoolean("voice_lock_strict", false)
+        set(value) = prefs.edit().putBoolean("voice_lock_strict", value).apply()
+
     /** Usage statistics: null = not asked yet (off), then the user's answer. Never content. */
     var analyticsConsent: Boolean?
         get() = if (prefs.contains("analytics_consent")) prefs.getBoolean("analytics_consent", false) else null

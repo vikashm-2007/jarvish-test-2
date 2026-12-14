@@ -151,7 +151,7 @@ class VoskWakeEngine(model: org.vosk.Model) : WakeEngine {
                 if (name < MUSIC_NAME_ONLY) return false.also { Diag.i("wake: name alone under media, conf %.2f, not enough".format(name)) }
                 name
             }
-            else -> WakePhrase.confidence(json) ?: return false
+            else -> WakePhrase.confidence(json, needOpener = true) ?: return false
         }
         val note = if (music) ", music" else ""
         if (conf >= MIN_CONF) {
@@ -172,6 +172,6 @@ class VoskWakeEngine(model: org.vosk.Model) : WakeEngine {
         // 240 ms of the phrase in the partial result. 6 (480 ms) rejected real "Hey Jarvis" over videos
         // on the test phone (held 3 of 6); the confidence check in judge() is the real gate.
         const val MUSIC_STREAK = 3
-        const val MIN_CONF = 0.50 // test phone: clear speech scored 0.51-1.00; video speech never matched in tests
+        const val MIN_CONF = 0.80 // raised from 0.50: Vosk grammar tries to fit background noise, so require high confidence
     }
 }

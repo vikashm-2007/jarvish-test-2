@@ -23,6 +23,10 @@ import app.shilex.android.live.LiveEvent
 import app.shilex.android.learn.Habits
 import app.shilex.android.live.LiveProtocol
 import app.shilex.android.task.TaskTracker
+import app.shilex.android.wake.SessionVoiceGate
+import app.shilex.android.wake.SpeakerBiometrics
+import app.shilex.android.wake.SpeakerProfile
+import app.shilex.android.wake.pcm16LeToShorts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,6 +93,17 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
     @Volatile private var wanted = false; @Volatile private var startedAt = 0L
     @Volatile private var musicAsked = false // a tool started music: don't pause it again
     @Volatile private var pendingText: String? = null
+    @Volatile private var speakerProfile: SpeakerProfile? = SpeakerProfile.load(app)
+    private val voiceGate = SessionVoiceGate(
+        enabled = { settings.onlyMyVoice },
+        profile = { speakerProfile },
+        strict = { settings.voiceLockStrict },
+        onDecision = { res ->
+            if (!res.matched && res.reason != "too_short") {
+                Diag.i("session: ignored non-owner voice (${res.reason}, score %.2f < %.2f)".format(res.score, res.threshold))
+            }
+        },
+    )
 
     /** True from start() until stop(). */
     val active: Boolean get() = wanted
@@ -96,6 +111,11 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
     @Volatile private var droppingReply = false
     @Volatile private var lastActivity = 0L
     private var retries = 0; private var watchdog: Job? = null
+
+    fun reloadVoiceProfile() {
+        speakerProfile = SpeakerProfile.load(app)
+        voiceGate.reset()
+    }
 
     // Timings for the diagnostic log (never the words themselves).
     private var connectAt = 0L
@@ -134,6 +154,7 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         wanted = true
         retries = 0
         resumeHandle = null
+        reloadVoiceProfile()
         resetTurnLog()
         musicAsked = false
         Diag.i("session: start (headphones=${headphonesConnected(app)})")
@@ -181,6 +202,7 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         ControlService.instance?.overlay?.cancelPending()
         watchdog?.cancel()
         mic.stop()
+        voiceGate.reset()
         client.close()
         speaker.flush()
         transcript.endTurn()
@@ -354,15 +376,44 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
                 mutedChunks++
                 return
             }
+            val profile = if (settings.onlyMyVoice) speakerProfile else null
+            if (profile != null) {
+                val combinedBytes = ByteArray(voice.sumOf { it.size })
+                var offset = 0
+                voice.forEach { chunk ->
+                    chunk.copyInto(combinedBytes, offset)
+                    offset += chunk.size
+                }
+                val match = SpeakerBiometrics.verify(
+                    pcm16LeToShorts(combinedBytes),
+                    profile,
+                    forWake = false,
+                    strict = settings.voiceLockStrict,
+                )
+                if (!match.matched && match.reason != "too_short") {
+                    Diag.i("session: ignored non-owner barge-in (${match.reason}, score %.2f < %.2f)".format(match.score, match.threshold))
+                    mutedChunks++
+                    return
+                }
+            }
             interrupt("you talked over it")
             voice.forEach(client::sendAudio)
             return
         }
         val level = pcmLevel(pcm)
-        _level.value = loudness(level)
-        if (level > loudest) loudest = level
-        if (!replyStarted && level >= VOICE_LEVEL) voiceAt = SystemClock.elapsedRealtime()
-        client.sendAudio(pcm)
+        when (val action = voiceGate.onChunk(pcm, level, VOICE_LEVEL)) {
+            SessionVoiceGate.Action.Hold -> return
+            SessionVoiceGate.Action.Drop -> {
+                _level.value = 0f
+                return
+            }
+            is SessionVoiceGate.Action.Pass -> {
+                _level.value = loudness(level)
+                if (level > loudest) loudest = level
+                if (!replyStarted && level >= VOICE_LEVEL) voiceAt = SystemClock.elapsedRealtime()
+                action.chunks.forEach(client::sendAudio)
+            }
+        }
     }
 
     private fun logTurnEnd() {
@@ -379,6 +430,7 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         mutedChunks = 0
         loudest = 0
         talkOver.reset()
+        voiceGate.reset()
         heardUser = false
         voiceAt = 0
         replyStarted = false

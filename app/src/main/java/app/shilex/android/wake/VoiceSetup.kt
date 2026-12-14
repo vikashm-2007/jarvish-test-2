@@ -15,7 +15,11 @@ import kotlinx.coroutines.withContext
  */
 object VoiceSetup {
     sealed interface Sample {
-        class Ok(val window: FloatArray, val score: Float) : Sample
+        class Ok(
+            val speakerSample: SpeakerBiometrics.Sample,
+            val window: FloatArray?,
+            val score: Float,
+        ) : Sample
         class Problem(val message: String) : Sample
     }
 
@@ -63,9 +67,18 @@ object VoiceSetup {
         if (!heardSpeech(audio, lead)) {
             return@withContext Sample.Problem("I didn't hear you. Say it a little louder, closer to the phone.")
         }
-        val best = WakeWordModel(context).use { it.bestWindow(audio) }
-            ?: return@withContext Sample.Problem("That didn't work. Try again.")
-        Sample.Ok(best.first, best.second)
+        val speakerSample = SpeakerBiometrics.extract(audio, fromSample = lead)
+            ?: return@withContext Sample.Problem("Speak \"${WakePhrase.PHRASE}\" clearly for a moment, closer to the phone.")
+        val onnxBest = if (WakeWordModel.available(context)) {
+            runCatching { WakeWordModel(context).use { it.bestWindow(audio) } }.getOrNull()
+        } else {
+            null
+        }
+        Sample.Ok(
+            speakerSample = speakerSample,
+            window = onnxBest?.first,
+            score = onnxBest?.second ?: 1f,
+        )
     }
 
     /**

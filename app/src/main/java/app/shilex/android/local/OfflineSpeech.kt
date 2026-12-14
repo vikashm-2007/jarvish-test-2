@@ -9,6 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import app.shilex.android.Diag
+import app.shilex.android.data.Settings
+import app.shilex.android.wake.SpeakerBiometrics
+import app.shilex.android.wake.SpeakerProfile
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -69,12 +72,14 @@ class OfflineSpeech private constructor(private val context: Context) {
         return Recognizer(loaded, rate.toFloat()).use { recognizer ->
             recognizer.setMaxAlternatives(3)
             val chunk = ShortArray(CHUNK)
+            val recorded = mutableListOf<ShortArray>()
             val start = SystemClock.elapsedRealtime()
             var speaking = false
             try {
                 while (true) {
                     val read = record.read(chunk, 0, chunk.size)
                     if (read <= 0) break
+                    if (recorded.size < MAX_RECORDED_CHUNKS) recorded += chunk.copyOf(read)
                     val ended = recognizer.acceptWaveForm(chunk, read)
                     if (ended && speaking) break
                     val elapsed = SystemClock.elapsedRealtime() - start
@@ -85,7 +90,23 @@ class OfflineSpeech private constructor(private val context: Context) {
                 record.stop()
                 record.release()
             }
-            alternatives(recognizer.finalResult)
+            val results = alternatives(recognizer.finalResult)
+            val prefs = Settings(context)
+            val profile = if (results.isNotEmpty() && prefs.onlyMyVoice) SpeakerProfile.load(context) else null
+            if (profile != null && recorded.isNotEmpty()) {
+                val allPcm = ShortArray(recorded.sumOf { it.size })
+                var offset = 0
+                recorded.forEach { part ->
+                    part.copyInto(allPcm, offset)
+                    offset += part.size
+                }
+                val match = SpeakerBiometrics.verify(allPcm, profile, forWake = false, strict = prefs.voiceLockStrict)
+                if (!match.matched && match.reason != "too_short") {
+                    Diag.i("local: ignored non-owner speech (${match.reason}, score %.2f < %.2f)".format(match.score, match.threshold))
+                    return emptyList()
+                }
+            }
+            results
         }
     }
 
@@ -129,6 +150,7 @@ class OfflineSpeech private constructor(private val context: Context) {
         private const val ASSETS = "vosk"
         private const val MODEL_DIR = "vosk-small-en-in-0.4"
         private const val CHUNK = 1600 // 100 ms
+        private const val MAX_RECORDED_CHUNKS = 85 // ~8.5 s cap
         private const val NO_SPEECH_MS = 5_000L
         private const val MAX_MS = 8_000L
         private const val BUFFER_S = 4 // covers loading the model (about 0.8 s on the test phone)

@@ -11,6 +11,7 @@ import app.shilex.android.local.LocalPhase
 import app.shilex.android.local.LocalTurn
 import app.shilex.android.task.Task
 import app.shilex.android.task.TaskTracker
+import app.shilex.android.wake.SpeakerProfile
 import app.shilex.android.wake.VoiceProfile
 import app.shilex.android.wake.VoiceSetup
 import app.shilex.android.wake.WakeWordModel
@@ -129,8 +130,24 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
     /** Every build has a wake engine (offline Vosk); debug builds may also have openWakeWord. */
     val wakeWordAvailable: Boolean = WakeEngine.available(app)
 
-    /** Voice samples tune openWakeWord only. */
-    val voiceSamplesAvailable: Boolean = WakeWordModel.available(app)
+    /** Pure-Kotlin speaker biometrics work on every build; openWakeWord enhances debug builds when present. */
+    val voiceSamplesAvailable: Boolean = true
+
+    var onlyMyVoice: Boolean
+        get() = settings.onlyMyVoice
+        set(value) {
+            settings.onlyMyVoice = value
+            session.reloadVoiceProfile()
+            VoiceService.voiceSetup(false)
+        }
+
+    var voiceLockStrict: Boolean
+        get() = settings.voiceLockStrict
+        set(value) {
+            settings.voiceLockStrict = value
+            session.reloadVoiceProfile()
+            VoiceService.voiceSetup(false)
+        }
 
     var handsFree: Boolean
         get() = settings.handsFree
@@ -149,7 +166,8 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     val wakeWordOn: Boolean get() = Settings(getApplication()).wakeWord
 
-    val voiceSaved: Boolean get() = VoiceProfile.exists(getApplication())
+    val voiceSaved: Boolean
+        get() = SpeakerProfile.exists(getApplication()) || VoiceProfile.exists(getApplication())
 
     /** Voice setup: one sample. Pauses the wake listener and any conversation meanwhile. */
     suspend fun recordVoiceSample(speakNow: () -> Unit): VoiceSetup.Sample {
@@ -163,13 +181,24 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveVoice(windows: List<FloatArray>) {
-        VoiceProfile.save(getApplication(), VoiceProfile.create(windows))
-        VoiceService.voiceSetup(false) // restarts the listener with the new profile
+    fun saveVoice(samples: List<VoiceSetup.Sample.Ok>) {
+        val app = getApplication<Application>()
+        SpeakerProfile.save(app, SpeakerProfile.create(samples.map { it.speakerSample }))
+        val windows = samples.mapNotNull { it.window }
+        if (windows.size == samples.size && windows.isNotEmpty()) {
+            VoiceProfile.save(app, VoiceProfile.create(windows))
+        }
+        settings.onlyMyVoice = true
+        session.reloadVoiceProfile()
+        VoiceService.voiceSetup(false) // restarts/reloads listener with the new voiceprint
     }
 
     fun forgetVoice() {
-        VoiceProfile.forget(getApplication())
+        val app = getApplication<Application>()
+        SpeakerProfile.forget(app)
+        VoiceProfile.forget(app)
+        settings.onlyMyVoice = false
+        session.reloadVoiceProfile()
         VoiceService.voiceSetup(false)
     }
 

@@ -121,6 +121,7 @@ fun HomeScreen(
     onQuick: (LocalCommand) -> String,
     onSeeActivity: () -> Unit,
     favourites: List<LocalCommand> = emptyList(),
+    voiceLocked: Boolean = false,
 ) {
     val context = LocalContext.current
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -141,8 +142,13 @@ fun HomeScreen(
     val problem = state.problem != null && !now.live
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(Branding.ASSISTANT_NAME, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (voiceLocked) Pill("Voice Lock", Color(0xFFB399FF), dot = false)
             Pill(now.badge, if (now.live) Accent else Muted)
         }
 

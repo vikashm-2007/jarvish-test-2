@@ -43,7 +43,7 @@ See [PRIVACY.md](PRIVACY.md) for exactly what leaves the phone.
 
 ## Build it yourself
 
-Requirements: JDK 17 and the Android SDK (platform 35, NDK 27.0.12077973, CMake 3.22.1).
+Requirements: JDK 17 and the Android SDK (platform 36, NDK 27.0.12077973, CMake 3.22.1).
 
 ```bash
 ./gradlew :app:testDebugUnitTest   # unit tests

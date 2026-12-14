@@ -114,6 +114,7 @@ private fun Content(
                     onQuick = assistant::quick,
                     onSeeActivity = { setTab(Tab.Activity.ordinal) },
                     favourites = remember(activity.size) { assistant.favourites() },
+                    voiceLocked = assistant.onlyMyVoice && assistant.voiceSaved,
                 )
                 Tab.Automations -> AutomationsScreen()
                 Tab.Activity -> ActivityScreen(

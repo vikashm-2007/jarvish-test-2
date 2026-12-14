@@ -10,6 +10,7 @@ plugins {
 android {
     namespace = "app.shilex.android"
     compileSdk = 36
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "app.shilex.android"
@@ -18,6 +19,13 @@ android {
         versionCode = 3
         versionName = "0.2.1"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     packaging {

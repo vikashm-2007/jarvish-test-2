@@ -39,8 +39,13 @@ fun VoiceAndSpeechRows(
             wakeOn,
         ) { assistant.setWakeWord(it) }
         if (assistant.voiceSamplesAvailable) {
+            SettingDivider()
             VoiceSetupRow(
                 saved = assistant.voiceSaved,
+                onlyMyVoice = assistant.onlyMyVoice,
+                strictMode = assistant.voiceLockStrict,
+                onOnlyMyVoiceChange = { assistant.onlyMyVoice = it },
+                onStrictChange = { assistant.voiceLockStrict = it },
                 record = assistant::recordVoiceSample,
                 onSave = assistant::saveVoice,
                 onForget = assistant::forgetVoice,

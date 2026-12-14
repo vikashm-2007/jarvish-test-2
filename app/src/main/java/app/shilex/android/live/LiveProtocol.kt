@@ -61,9 +61,9 @@ object LiveProtocol {
                 "realtimeInputConfig",
                 JSONObject().put(
                     "automaticActivityDetection",
-                    // A quiet or distant voice (the user can't lean in) lost its first words at the
-                    // default sensitivity: "torch off, then what time is it" arrived as "then what time is it".
-                    JSONObject().put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                    // Low sensitivity stops room noise and speaker bleed from triggering Gemini on its own;
+                    // trade-off: very short commands may need to be spoken a bit more clearly.
+                    JSONObject().put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
                         .put("prefixPaddingMs", 200).put("silenceDurationMs", 700),
                 ),
             )

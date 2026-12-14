@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 import app.shilex.android.Diag
 import app.shilex.android.audio.othersPlaying
+import app.shilex.android.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +33,7 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
     @Volatile private var running = false
     private var thread: Thread? = null
     @Volatile private var engine: WakeEngine? = null
+    @Volatile private var speakerProfile: SpeakerProfile? = null
     private val audio = context.getSystemService(AudioManager::class.java)
     private var lastWake = 0L
 
@@ -40,6 +42,7 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
 
     /** Callers check RECORD_AUDIO first. False if this build has no wake engine. */
     fun start(): Boolean {
+        speakerProfile = SpeakerProfile.load(context)
         if (running) {
             engine?.reload() // a new or forgotten voice applies at once
             return true
@@ -61,6 +64,7 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
     }
 
     private fun run() {
+        speakerProfile = SpeakerProfile.load(context)
         val detector = engine ?: WakeEngine.create(context)?.also { engine = it }
         if (detector == null) {
             running = false
@@ -140,7 +144,9 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
             // Music keeps the engine on: its loudness would hide a voice from the gate.
             if (!(gate.open(chunk) || mic.echoCancel || !detector.gated)) {
                 // The sound just ended: the recogniser decides now, not at the next sound.
-                if (awake && detector.flush(mic.echoCancel)) return wake(detector)
+                if (awake && detector.flush(mic.echoCancel)) {
+                    wake(detector, linearizeRecent(recent, next))?.let { return it }
+                }
                 awake = false
                 continue
             }
@@ -149,11 +155,15 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
                 awake = true
                 detector.reset()
                 for (i in 0 until PREROLL_CHUNKS - 1) {
-                    if (detector.heard(recent[(next + i) % PREROLL_CHUNKS], mic.echoCancel)) return wake(detector)
+                    if (detector.heard(recent[(next + i) % PREROLL_CHUNKS], mic.echoCancel)) {
+                        wake(detector, linearizeRecent(recent, next))?.let { return it }
+                    }
                 }
             }
             val began = System.nanoTime()
-            if (detector.heard(chunk, mic.echoCancel)) return wake(detector)
+            if (detector.heard(chunk, mic.echoCancel)) {
+                wake(detector, linearizeRecent(recent, next))?.let { return it }
+            }
             val took = System.nanoTime() - began
             busyNs += took
             slowest = maxOf(slowest, took)
@@ -161,13 +171,31 @@ class WakeListener(private val context: Context, private val onWake: () -> Unit)
         return Outcome.Stopped
     }
 
-    /** Hands over to the command listener; VoiceService stops this listener meanwhile. */
-    private fun wake(detector: WakeEngine): Outcome {
+    private fun linearizeRecent(recent: Array<ShortArray>, next: Int): ShortArray {
+        val out = ShortArray(PREROLL_CHUNKS * CHUNK)
+        for (i in 0 until PREROLL_CHUNKS) {
+            recent[(next + i) % PREROLL_CHUNKS].copyInto(out, i * CHUNK)
+        }
+        return out
+    }
+
+    /** Hands over to the command listener; null when ignored (e.g. non-owner voice) to keep listening. */
+    private fun wake(detector: WakeEngine, recentAudio: ShortArray): Outcome? {
         detector.reset()
         // JARVIS's own voice saying "Hey Jarvis" ("Say Hey Jarvis when you need me") is not the user.
         if (app.shilex.android.local.SelfVoice.recent()) {
             Diag.i("wake: ignored, JARVIS was speaking")
             return Outcome.MusicChanged // keep listening (reopens the mic as after a media change)
+        }
+        val prefs = Settings(context)
+        val profile = if (prefs.onlyMyVoice) speakerProfile ?: SpeakerProfile.load(context)?.also { speakerProfile = it } else null
+        if (profile != null) {
+            val match = SpeakerBiometrics.verify(recentAudio, profile, forWake = true, strict = prefs.voiceLockStrict)
+            if (!match.matched) {
+                Diag.i("wake: ignored non-owner voice (${match.reason}, score %.2f < %.2f)".format(match.score, match.threshold))
+                return null
+            }
+            Diag.i("wake: verified owner voice (score %.2f >= %.2f)".format(match.score, match.threshold))
         }
         val now = SystemClock.elapsedRealtime()
         if (now - lastWake > COOLDOWN_MS) {
