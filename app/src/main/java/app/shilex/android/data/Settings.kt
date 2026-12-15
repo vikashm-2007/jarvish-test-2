@@ -17,9 +17,19 @@ class Settings(context: Context) {
         get() = prefs.getString("voice", DEFAULT_VOICE) ?: DEFAULT_VOICE
         set(value) = prefs.edit().putString("voice", value).apply()
 
-    /** Warm, soft pitch & female voice preference for offline phone TTS replies. */
+    /** RAFEL's sweet expressive female voice. */
+    var rafelVoice: String
+        get() = prefs.getString("rafel_voice", RAFEL_VOICE) ?: RAFEL_VOICE
+        set(value) = prefs.edit().putString("rafel_voice", value).apply()
+
+    fun voiceFor(persona: app.shilex.android.assistant.AssistantPersona): String = when (persona) {
+        app.shilex.android.assistant.AssistantPersona.Jarvis -> voice
+        app.shilex.android.assistant.AssistantPersona.Rafel -> rafelVoice
+    }
+
+    /** Warm, soft pitch & female voice preference for offline phone TTS replies (always on for RAFEL). */
     var ttsSweetTone: Boolean
-        get() = prefs.getBoolean("tts_sweet_tone", true)
+        get() = prefs.getBoolean("tts_sweet_tone", false)
         set(value) = prefs.edit().putBoolean("tts_sweet_tone", value).apply()
 
     /** "auto", "hinglish" or a language code (assistant/Languages), as on desktop. Old values
@@ -163,6 +173,7 @@ class Settings(context: Context) {
 
     companion object {
         const val DEFAULT_MODEL = "gemini-3.1-flash-live-preview"
-        const val DEFAULT_VOICE = "Aoede"
+        const val DEFAULT_VOICE = "Puck"
+        const val RAFEL_VOICE = "Aoede"
     }
 }

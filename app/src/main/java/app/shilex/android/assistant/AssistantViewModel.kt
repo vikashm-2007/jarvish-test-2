@@ -30,9 +30,19 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     val state: StateFlow<UiState> = session.state
     val level: StateFlow<Float> = session.level
+    val persona: StateFlow<AssistantPersona> = session.persona
+    val transition: StateFlow<PersonaTransition?> = session.transition
     val task: StateFlow<Task?> = TaskTracker.current
     private val settings = Settings(app)
     private val local = LocalTurn.get(app)
+
+    fun dismissTransition(id: Long? = null) = session.dismissTransition(id)
+
+    fun switchPersona(target: AssistantPersona) {
+        val canLive = state.value.hasKey
+        session.switchPersona(target, resumeLive = canLive)
+        if (!canLive) local.speak(PersonaPrompts.offlineGreeting(target))
+    }
 
     val localPhase: StateFlow<LocalPhase> = local.phase
 

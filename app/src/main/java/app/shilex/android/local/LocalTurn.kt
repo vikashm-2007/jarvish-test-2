@@ -221,6 +221,24 @@ class LocalTurn private constructor(private val context: Context) {
             wifiFor = null
             if (wifi.answer(texts, pending)) return
         }
+        val switchTarget = texts.firstNotNullOfOrNull {
+            app.shilex.android.assistant.PersonaSwitchRouter.detect(it, app.shilex.android.assistant.PersonaState.current.value)
+        }
+        if (switchTarget != null) {
+            Diag.i("local: persona switch -> ${switchTarget.name}")
+            val canLive = VoiceSession.get(context).state.value.hasKey && Network.online(context)
+            if (canLive) {
+                active = false
+                _phase.value = LocalPhase.Idle
+                musicPause.resume()
+                VoiceSession.get(context).switchPersona(switchTarget, resumeLive = true)
+            } else {
+                app.shilex.android.assistant.PersonaState.switchTo(switchTarget, animate = true)
+                endAfterReply = true
+                reply(LocalResult(app.shilex.android.assistant.PersonaPrompts.offlineGreeting(switchTarget)))
+            }
+            return
+        }
         personal.before(texts)?.let { return reply(LocalResult(it)) }
         briefer.request(texts)?.let { return speakBriefing(it) }
         _phase.value = LocalPhase.Doing

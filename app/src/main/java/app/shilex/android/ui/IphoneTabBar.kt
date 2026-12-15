@@ -91,31 +91,29 @@ internal fun IphoneTabBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val barShape = RoundedCornerShape(31.dp)
     val pillShape = RoundedCornerShape(26.dp)
 
-    val barBrush = if (dark) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xD81B2236),
-                Color(0xEA0C111C),
-            ),
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xF2FFFFFF),
-                Color(0xE8EEF3FA),
-            ),
-        )
+    val barBrush = when {
+        rafel -> Brush.verticalGradient(listOf(Color(0xE01C1523), Color(0xEC0C0910)))
+        dark -> Brush.verticalGradient(listOf(Color(0xD81B2236), Color(0xEA0C111C)))
+        else -> Brush.verticalGradient(listOf(Color(0xF2FFFFFF), Color(0xE8EEF3FA)))
     }
 
     // Prismatic diagonal glass rim catching light from top-left to bottom-right
-    val barBorderBrush = if (dark) {
-        Brush.linearGradient(
+    val barBorderBrush = when {
+        rafel -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFFCA58).copy(alpha = 0.52f),
+                Color(0xFFFF7EB6).copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        )
+        dark -> Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.46f),
                 Color(0xFFCBB8FF).copy(alpha = 0.24f),
@@ -123,8 +121,7 @@ internal fun IphoneTabBar(
                 Color.White.copy(alpha = 0.08f),
             ),
         )
-    } else {
-        Brush.linearGradient(
+        else -> Brush.linearGradient(
             colors = listOf(
                 Color.White,
                 Color(0xFFDDE7F6),
@@ -133,16 +130,22 @@ internal fun IphoneTabBar(
         )
     }
 
-    val activePillBrush = if (dark) {
-        Brush.verticalGradient(
+    val activePillBrush = when {
+        rafel -> Brush.verticalGradient(
+            listOf(
+                Color(0xFFFFCA58).copy(alpha = 0.24f),
+                Color(0x36FF7EB6),
+                Color(0x22FFCA58),
+            ),
+        )
+        dark -> Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = 0.22f),
                 Color(0x36B69CFF),
                 Color(0x2256E0FF),
             ),
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             listOf(
                 Color.White,
                 Color(0xFFF4F8FE),
@@ -150,16 +153,22 @@ internal fun IphoneTabBar(
         )
     }
 
-    val activePillBorder = if (dark) {
-        Brush.verticalGradient(
+    val activePillBorder = when {
+        rafel -> Brush.verticalGradient(
+            listOf(
+                Color(0xFFFFE5A8).copy(alpha = 0.58f),
+                Color(0xFFFFCA58).copy(alpha = 0.28f),
+                Color(0xFFFF7EB6).copy(alpha = 0.20f),
+            ),
+        )
+        dark -> Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = 0.56f),
                 Color(0xFFB69CFF).copy(alpha = 0.24f),
                 Color(0xFF6EE7FF).copy(alpha = 0.18f),
             ),
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             listOf(
                 Color.White,
                 Color.Black.copy(alpha = 0.08f),
@@ -167,8 +176,16 @@ internal fun IphoneTabBar(
         )
     }
 
-    val activeTint = if (dark) Color(0xFF7CE7FF) else Color(0xFF007AFF)
-    val inactiveTint = if (dark) Color(0xFF909EB6) else Color(0xFF6B778C)
+    val activeTint = when {
+        rafel -> Color(0xFFFFCA58)
+        dark -> Color(0xFF7CE7FF)
+        else -> Color(0xFF007AFF)
+    }
+    val inactiveTint = when {
+        rafel -> Color(0xFFA89678)
+        dark -> Color(0xFF909EB6)
+        else -> Color(0xFF6B778C)
+    }
 
     val bottomFadeBrush = Brush.verticalGradient(
         colors = if (dark) {
@@ -219,8 +236,16 @@ internal fun IphoneTabBar(
                 .shadow(
                     elevation = if (dark) 24.dp else 14.dp,
                     shape = barShape,
-                    ambientColor = if (dark) Color(0xFF7058F5) else Color.Black.copy(alpha = 0.24f),
-                    spotColor = if (dark) Color(0xFF4CD3EE) else Color.Black.copy(alpha = 0.24f),
+                    ambientColor = when {
+                        rafel -> Color(0xFFFFCA58)
+                        dark -> Color(0xFF7058F5)
+                        else -> Color.Black.copy(alpha = 0.24f)
+                    },
+                    spotColor = when {
+                        rafel -> Color(0xFFFF7EB6)
+                        dark -> Color(0xFF4CD3EE)
+                        else -> Color.Black.copy(alpha = 0.24f)
+                    },
                 )
                 .clip(barShape)
                 .background(barBrush)
@@ -298,14 +323,18 @@ internal fun IphoneTabBar(
                             val center = Offset(size.width / 2f, size.height / 2f)
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    colors = if (dark) {
-                                        listOf(
+                                    colors = when {
+                                        rafel -> listOf(
+                                            Color(0x52FFCA58),
+                                            Color(0x36FF7EB6),
+                                            Color.Transparent,
+                                        )
+                                        dark -> listOf(
                                             Color(0x527CE7FF),
                                             Color(0x36B69CFF),
                                             Color.Transparent,
                                         )
-                                    } else {
-                                        listOf(
+                                        else -> listOf(
                                             Color(0x26007AFF),
                                             Color.Transparent,
                                         )

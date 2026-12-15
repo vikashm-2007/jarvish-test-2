@@ -50,8 +50,10 @@ fun AmbientParticleBackdrop(
     phase: Phase,
     level: Float,
     modifier: Modifier = Modifier,
+    persona: app.shilex.android.assistant.AssistantPersona = LocalAssistantPersona.current,
 ) {
-    val darkTheme = isSystemInDarkTheme()
+    val rafel = persona == app.shilex.android.assistant.AssistantPersona.Rafel
+    val darkTheme = rafel || isSystemInDarkTheme()
 
     val listenMix by animateFloatAsState(if (phase == Phase.Listening) 1f else 0f, tween(420), label = "bg_listen")
     val thinkMix by animateFloatAsState(if (phase == Phase.Connecting) 1f else 0f, tween(380), label = "bg_think")
@@ -96,9 +98,21 @@ fun AmbientParticleBackdrop(
         if (size.width <= 1f || size.height <= 1f) return@Canvas
 
         val tau = cycle * FULL_TURN
-        val lavColor = lerp(Color(0xFFB399FF), Color(0xFF4CD3EE), listenMix * 0.65f)
-        val cyanColor = lerp(Color(0xFF4CD3EE), Color(0xFF34D399), listenMix * 0.62f)
-        val warmColor = lerp(Color(0xFFE8DFFF), Color(0xFFFFB454), thinkMix * 0.72f)
+        val lavColor = if (rafel) {
+            lerp(Color(0xFFFFCA58), Color(0xFFFFE59E), listenMix * 0.65f)
+        } else {
+            lerp(Color(0xFFB399FF), Color(0xFF4CD3EE), listenMix * 0.65f)
+        }
+        val cyanColor = if (rafel) {
+            lerp(Color(0xFFFF7EB6), Color(0xFFFFCA58), listenMix * 0.55f)
+        } else {
+            lerp(Color(0xFF4CD3EE), Color(0xFF34D399), listenMix * 0.62f)
+        }
+        val warmColor = if (rafel) {
+            lerp(Color(0xFFFFF1C9), Color(0xFFFF9E44), thinkMix * 0.72f)
+        } else {
+            lerp(Color(0xFFE8DFFF), Color(0xFFFFB454), thinkMix * 0.72f)
+        }
         val energyBoost = 1f + 0.36f * maxOf(listenMix, speakMix) + 0.34f * voice * speakMix
         val baseAlphaScale = (if (darkTheme) 1f else 0.56f) * energyBoost
 

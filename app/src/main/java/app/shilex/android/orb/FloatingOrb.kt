@@ -70,11 +70,13 @@ object FloatingOrb {
             val session = VoiceSession.get(context)
             val state by session.state.collectAsStateWithLifecycle()
             val level by session.level.collectAsStateWithLifecycle()
-            ShilexTheme {
+            val persona by app.shilex.android.assistant.PersonaState.current.collectAsStateWithLifecycle()
+            ShilexTheme(persona = persona) {
+                val activeName = if (persona == app.shilex.android.assistant.AssistantPersona.Rafel) "RAFEL" else Branding.ASSISTANT_NAME
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .semantics { contentDescription = "${Branding.ASSISTANT_NAME}: tap to talk, double-tap to type" }
+                        .semantics { contentDescription = "$activeName: tap to talk, double-tap to type" }
                         .pointerInput(Unit) {
                             detectTapGestures(onTap = { tap(context) }, onDoubleTap = { TypeBox.show(context) })
                         }
@@ -88,7 +90,11 @@ object FloatingOrb {
                             )
                         },
                 ) {
-                    Orb(state.phase, Modifier.fillMaxSize(), level)
+                    if (persona == app.shilex.android.assistant.AssistantPersona.Rafel) {
+                        app.shilex.android.ui.RafelOrb(state.phase, Modifier.fillMaxSize(), level)
+                    } else {
+                        Orb(state.phase, Modifier.fillMaxSize(), level)
+                    }
                 }
             }
         }

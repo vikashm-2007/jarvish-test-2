@@ -90,9 +90,14 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
     /** Loudness of the user's voice or the reply, 0..1, so the orb can move with it. */
     val level: StateFlow<Float> = _level.asStateFlow()
 
+    val persona: StateFlow<AssistantPersona> = PersonaState.current
+    val transition: StateFlow<PersonaTransition?> = PersonaState.transition
+
     @Volatile private var wanted = false; @Volatile private var startedAt = 0L
     @Volatile private var musicAsked = false // a tool started music: don't pause it again
     @Volatile private var pendingText: String? = null
+    @Volatile private var pendingEntranceNote: String? = null
+    private val turnUserSpeech = StringBuilder()
     @Volatile private var speakerProfile: SpeakerProfile? = SpeakerProfile.load(app)
     private val voiceGate = SessionVoiceGate(
         enabled = { settings.onlyMyVoice },
@@ -141,8 +146,51 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         _state.update { it.copy(hasKey = false) }
     }
 
+    /** Switches live between JARVIS and RAFEL with cinematic intro animation & fresh persona voice. */
+    fun switchPersona(target: AssistantPersona, resumeLive: Boolean) {
+        val current = PersonaState.current.value
+        if (current == target && (!resumeLive || wanted)) return
+        Diag.i("persona: switch ${current.name} -> ${target.name} (resumeLive=$resumeLive)")
+        PersonaState.switchTo(target, animate = true)
+        pendingEntranceNote = PersonaPrompts.entranceNote(target)
+        pendingText = null
+        synchronized(turnUserSpeech) { turnUserSpeech.setLength(0) }
+        droppingReply = false
+        replyStarted = false
+        resumeHandle = null
+        speaker.flush()
+        wave.watch(false)
+        tools.reset()
+        transcript.endTurn()
+        if (resumeLive) {
+            if (wanted) {
+                mic.stop()
+                client.close()
+                retries = 0
+                lastActivity = SystemClock.elapsedRealtime()
+                connect()
+            } else {
+                start()
+            }
+        } else {
+            pendingEntranceNote = null
+            if (wanted) stop("persona switch offline")
+        }
+    }
+
+    fun dismissTransition(id: Long? = null) = PersonaState.dismissTransition(id)
+
     /** Call only after the mic is allowed. [firstText], heard or typed, goes to Gemini as the user's turn. */
     fun start(firstText: String? = null) {
+        if (firstText != null) {
+            val switchTarget = PersonaSwitchRouter.detect(firstText, PersonaState.current.value)
+            if (switchTarget != null) {
+                _state.update { it.copy(lines = transcript.add(fromUser = true, firstText)) }
+                transcript.endTurn()
+                switchPersona(switchTarget, resumeLive = true)
+                return
+            }
+        }
         // Typed during a session (floating orb): send now, or once connected.
         if (wanted && firstText != null) return tools.userSpoke(firstText).also {
             if (_state.value.phase == Phase.Connecting) pendingText = firstText else client.send(LiveProtocol.userTextMessage(firstText))
@@ -195,6 +243,8 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         // One Gemini conversation in which the user was heard counts as one task (opt-in usage counts).
         if (wanted && lastActivity > startedAt) UsageStats.geminiDone(app, reason, SystemClock.elapsedRealtime() - startedAt)
         wanted = false
+        pendingEntranceNote = null
+        synchronized(turnUserSpeech) { turnUserSpeech.setLength(0) }
         wave.watch(false)
         VoiceService.stop(app)
         musicPause.resume()
@@ -255,15 +305,18 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
         }
         _state.update { it.copy(phase = Phase.Connecting, problem = null) }
         connectAt = SystemClock.elapsedRealtime()
-        Diag.i("socket: connecting (try ${retries + 1}, resume=${resumeHandle != null}, model=${settings.model})")
+        val activePersona = PersonaState.current.value
+        val personaVoice = settings.voiceFor(activePersona)
+        Diag.i("socket: connecting (try ${retries + 1}, resume=${resumeHandle != null}, model=${settings.model}, persona=${activePersona.name}, voice=$personaVoice)")
         val setup = LiveProtocol.Setup(
             model = settings.model,
             systemInstruction = Instructions.build(
                 settings.replyLanguage,
                 java.time.ZonedDateTime.now(),
                 if (settings.learning) Habits.get(app).summaryUnlessLocked(app, java.time.LocalTime.now().hour) else "",
+                persona = activePersona,
             ),
-            voice = settings.voice,
+            voice = personaVoice,
             languages = settings.speechLanguages,
             resumeHandle = resumeHandle,
             tools = tools.declarations(),
@@ -282,9 +335,13 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
                     return
                 }
                 _state.update { it.copy(phase = Phase.Listening) }
-                pendingText?.let {
-                    pendingText = null
-                    client.send(LiveProtocol.userTextMessage(it))
+                val first = pendingText
+                pendingText = null
+                val entrance = pendingEntranceNote
+                pendingEntranceNote = null
+                when {
+                    first != null -> client.send(LiveProtocol.userTextMessage(first))
+                    entrance != null -> client.send(LiveProtocol.appNoteMessage(entrance))
                 }
             }
             is LiveEvent.Audio -> if (!droppingReply) {
@@ -305,6 +362,16 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
                     TaskTracker.heard()
                 }
                 heardUser = true
+                val accumulated = synchronized(turnUserSpeech) {
+                    turnUserSpeech.append(event.text)
+                    turnUserSpeech.toString()
+                }
+                val switchTarget = PersonaSwitchRouter.detect(accumulated, PersonaState.current.value)
+                if (switchTarget != null) {
+                    _state.update { it.copy(lines = transcript.add(fromUser = true, event.text)) }
+                    switchPersona(switchTarget, resumeLive = true)
+                    return
+                }
                 tools.userSpoke(event.text)
                 _state.update { it.copy(lines = transcript.add(fromUser = true, event.text)) }
             }
@@ -324,6 +391,7 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
             LiveEvent.TurnComplete -> {
                 speaker.endReply()
                 logTurnEnd()
+                synchronized(turnUserSpeech) { turnUserSpeech.setLength(0) }
                 droppingReply = false
                 transcript.endTurn()
                 scope.launch {

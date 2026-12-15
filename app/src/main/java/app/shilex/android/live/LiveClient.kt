@@ -35,12 +35,12 @@ class LiveClient(private val http: OkHttpClient) {
                 webSocket.send(LiveProtocol.setupMessage(setup))
             }
 
-            override fun onMessage(webSocket: WebSocket, text: String) = deliver(text)
+            override fun onMessage(webSocket: WebSocket, text: String) = deliver(webSocket, text)
 
-            override fun onMessage(webSocket: WebSocket, bytes: ByteString) = deliver(bytes.utf8())
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) = deliver(webSocket, bytes.utf8())
 
-            private fun deliver(text: String) {
-                if (socket == null) return
+            private fun deliver(webSocket: WebSocket, text: String) {
+                if (socket !== webSocket) return
                 val events = LiveProtocol.parse(text)
                 if (!ready && LiveEvent.SetupComplete in events) {
                     ready = true

@@ -390,27 +390,30 @@ private fun SettingsCommandDeckHeader(
     onLockToggle: (Boolean) -> Unit,
     onOpenKey: () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val deckShape = RoundedCornerShape(26.dp)
-    val deckBg = if (dark) {
-        Brush.linearGradient(
-            listOf(Color(0xD8161E34), Color(0xC8101524)),
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(Color(0xF6FFFFFF), Color(0xECF1F5FC)),
-        )
+    val deckBg = when {
+        rafel -> Brush.linearGradient(listOf(Color(0xDC1C1624), Color(0xCE100D17)))
+        dark -> Brush.linearGradient(listOf(Color(0xD8161E34), Color(0xC8101524)))
+        else -> Brush.linearGradient(listOf(Color(0xF6FFFFFF), Color(0xECF1F5FC)))
     }
-    val deckBorder = if (dark) {
-        Brush.linearGradient(
+    val deckBorder = when {
+        rafel -> Brush.linearGradient(
+            listOf(
+                Color(0xFFFFCA58).copy(alpha = 0.52f),
+                Color(0xFFFF7EB6).copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        )
+        dark -> Brush.linearGradient(
             listOf(
                 Color(0xFFB399FF).copy(alpha = 0.45f),
                 Color(0xFF4CD3EE).copy(alpha = 0.30f),
                 Color.White.copy(alpha = 0.08f),
             ),
         )
-    } else {
-        Brush.linearGradient(
+        else -> Brush.linearGradient(
             listOf(
                 Color.White,
                 Color(0xFFCBB8FF).copy(alpha = 0.45f),
@@ -427,7 +430,7 @@ private fun SettingsCommandDeckHeader(
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color(0x3DB399FF), Color.Transparent),
+                        listOf(if (rafel) Color(0x3DFFCA58) else Color(0x3DB399FF), Color.Transparent),
                         center = Offset(size.width * 0.85f, 16.dp.toPx()),
                         radius = size.width * 0.65f,
                     ),
@@ -436,7 +439,7 @@ private fun SettingsCommandDeckHeader(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color(0x284CD3EE), Color.Transparent),
+                        listOf(if (rafel) Color(0x28FF7EB6) else Color(0x284CD3EE), Color.Transparent),
                         center = Offset(size.width * 0.15f, size.height * 0.9f),
                         radius = size.width * 0.55f,
                     ),
@@ -460,23 +463,27 @@ private fun SettingsCommandDeckHeader(
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0x55B399FF), Color(0x224CD3EE)),
+                            if (rafel) listOf(Color(0x55FFCA58), Color(0x22FF7EB6)) else listOf(Color(0x55B399FF), Color(0x224CD3EE)),
                         ),
                     )
                     .border(
                         1.2.dp,
-                        Brush.linearGradient(listOf(Color(0xFFB399FF), Color(0xFF4CD3EE))),
+                        Brush.linearGradient(if (rafel) listOf(Color(0xFFFFCA58), Color(0xFFFF7EB6)) else listOf(Color(0xFFB399FF), Color(0xFF4CD3EE))),
                         CircleShape,
                     )
                     .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.img_jarvis_buddy_body),
-                    contentDescription = "${Branding.ASSISTANT_NAME} avatar",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (rafel) {
+                    RafelOrb(phase = app.shilex.android.assistant.Phase.Off, modifier = Modifier.fillMaxSize())
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.img_jarvis_buddy_body),
+                        contentDescription = "${Branding.ASSISTANT_NAME} avatar",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             Column(Modifier.weight(1f)) {
@@ -485,7 +492,7 @@ private fun SettingsCommandDeckHeader(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    "${Branding.ASSISTANT_NAME} control center",
+                    "${if (rafel) "RAFEL" else Branding.ASSISTANT_NAME} control center",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )

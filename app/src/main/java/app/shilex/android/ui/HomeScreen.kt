@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,38 +72,42 @@ import app.shilex.android.wake.WakeWordModel
 /** What the assistant is doing, in words and a colour, from the session and the local turn. */
 private data class Status(val title: String, val hint: String, val badge: String, val orb: Phase, val live: Boolean)
 
-private fun status(state: UiState, local: LocalPhase, wake: WakeState, session: Boolean): Status = when {
-    local == LocalPhase.Listening -> Status("Listening", "Say a command. Simple ones run on this phone.", "On phone", Phase.Listening, true)
-    local == LocalPhase.Doing -> Status("Working", "Doing it on this phone.", "On phone", Phase.Connecting, true)
-    local == LocalPhase.Speaking -> Status("Speaking", "Answered on this phone.", "On phone", Phase.Speaking, true)
-    state.phase == Phase.Connecting -> Status("Thinking", "Connecting to Gemini…", "Gemini", Phase.Connecting, true)
-    state.phase == Phase.Listening -> Status("Listening", "Talk any time, in your language.", "Gemini", Phase.Listening, true)
-    state.phase == Phase.Speaking -> Status("Speaking", "Tap the orb to cut in.", "Gemini", Phase.Speaking, true)
-    session && state.problem == null -> Status(
-        "Active",
-        "The screen stays on. Say \"${WakePhrase.PHRASE}\" for the next command, or \"Jarvis off\" to finish.",
-        "${Branding.ASSISTANT_NAME} active",
-        Phase.Off,
-        false,
-    )
-    else -> Status(
-        "Standby",
-        // The real listener state, not the setting: the user must be able to trust "on".
-        state.problem ?: when (wake) {
-            WakeState.Listening -> "Say \"${WakePhrase.PHRASE}\", or tap the mic."
-            WakeState.MicBusy -> "Another app is using the microphone, so \"${WakePhrase.PHRASE}\" can't be heard right now."
-            WakeState.Starting -> "Starting to listen for \"${WakePhrase.PHRASE}\"…"
-            WakeState.Off -> "Tap the mic to talk."
-        },
-        when (wake) {
-            WakeState.Listening -> "Listening for \"${WakePhrase.PHRASE}\""
-            WakeState.MicBusy -> "Mic busy"
-            WakeState.Starting -> "Starting"
-            WakeState.Off -> "Mic off"
-        },
-        Phase.Off,
-        false,
-    )
+private fun status(state: UiState, local: LocalPhase, wake: WakeState, session: Boolean, rafel: Boolean): Status {
+    val activeName = if (rafel) "RAFEL" else Branding.ASSISTANT_NAME
+    val wakePhrase = if (rafel) "Hey Rafel" else WakePhrase.PHRASE
+    return when {
+        local == LocalPhase.Listening -> Status("Listening", "Say a command. Simple ones run on this phone.", "On phone", Phase.Listening, true)
+        local == LocalPhase.Doing -> Status("Working", "Doing it on this phone.", "On phone", Phase.Connecting, true)
+        local == LocalPhase.Speaking -> Status("Speaking", "Answered on this phone.", "On phone", Phase.Speaking, true)
+        state.phase == Phase.Connecting -> Status("Thinking", if (rafel) "Connecting to RAFEL…" else "Connecting to Gemini…", if (rafel) "RAFEL" else "Gemini", Phase.Connecting, true)
+        state.phase == Phase.Listening -> Status("Listening", if (rafel) "Boliye Boss, main sun rahi hoon…" else "Talk any time, in your language.", if (rafel) "RAFEL" else "Gemini", Phase.Listening, true)
+        state.phase == Phase.Speaking -> Status("Speaking", "Tap the orb to cut in.", if (rafel) "RAFEL" else "Gemini", Phase.Speaking, true)
+        session && state.problem == null -> Status(
+            "Active",
+            "The screen stays on. Say \"$wakePhrase\" for the next command, or \"Jarvis off\" to finish.",
+            "$activeName active",
+            Phase.Off,
+            false,
+        )
+        else -> Status(
+            "Standby",
+            // The real listener state, not the setting: the user must be able to trust "on".
+            state.problem ?: when (wake) {
+                WakeState.Listening -> if (rafel) "Boliye Boss, ya tap karke baat kariye." else "Say \"${WakePhrase.PHRASE}\", or tap the mic."
+                WakeState.MicBusy -> "Another app is using the microphone, so \"${WakePhrase.PHRASE}\" can't be heard right now."
+                WakeState.Starting -> "Starting to listen for \"${WakePhrase.PHRASE}\"…"
+                WakeState.Off -> if (rafel) "Tap karke baat kariye Boss." else "Tap the mic to talk."
+            },
+            when (wake) {
+                WakeState.Listening -> if (rafel) "RAFEL ready" else "Listening for \"${WakePhrase.PHRASE}\""
+                WakeState.MicBusy -> "Mic busy"
+                WakeState.Starting -> "Starting"
+                WakeState.Off -> if (rafel) "RAFEL" else "Mic off"
+            },
+            Phase.Off,
+            false,
+        )
+    }
 }
 
 @Composable
@@ -122,8 +127,10 @@ fun HomeScreen(
     onSeeActivity: () -> Unit,
     favourites: List<LocalCommand> = emptyList(),
     voiceLocked: Boolean = false,
+    onSwitchToJarvis: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val rafel = isRafel
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onStart() else onMicDenied()
     }
@@ -138,8 +145,9 @@ fun HomeScreen(
     }
     val wake by VoiceService.wakeState.collectAsStateWithLifecycle()
     val session by app.shilex.android.control.ControlSession.active.collectAsStateWithLifecycle()
-    val now = status(state, localPhase, wake, session)
+    val now = status(state, localPhase, wake, session, rafel)
     val problem = state.problem != null && !now.live
+    val assistantTitle = if (rafel) "RAFEL" else Branding.ASSISTANT_NAME
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(
@@ -147,12 +155,34 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(Branding.ASSISTANT_NAME, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (voiceLocked) Pill("Voice Lock", Color(0xFFB399FF), dot = false)
+            Text(
+                assistantTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = if (rafel) Color(0xFFFFCA58) else MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (rafel) {
+                Box(
+                    Modifier
+                        .testTag("persona_back_to_jarvis")
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF281F0C))
+                        .border(0.8.dp, Color(0xFFFFCA58).copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .clickable(onClick = onSwitchToJarvis)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        "JARVIS",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color(0xFFFFCA58),
+                    )
+                }
+            }
+            if (voiceLocked) Pill("Voice Lock", if (rafel) Color(0xFFFF7EB6) else Color(0xFFB399FF), dot = false)
             Pill(now.badge, if (now.live) Accent else Muted)
         }
 
-        if (wake == WakeState.Off && !session) MicOffCard()
+        if (wake == WakeState.Off && !session && !rafel) MicOffCard()
 
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -162,21 +192,30 @@ fun HomeScreen(
             val emotionHint = remember(state.lines, state.problem) {
                 state.lines.lastOrNull { !it.fromUser }?.text ?: state.problem
             }
-            Orb(
-                phase = now.orb,
-                level = level,
-                emotionHint = emotionHint,
-                modifier = Modifier
-                    .size(orbSize)
-                    .semantics { contentDescription = "${Branding.ASSISTANT_NAME}: ${now.title}" }
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {
-                        when (state.phase) {
-                            Phase.Off -> if (localPhase == LocalPhase.Idle) startListening()
-                            Phase.Speaking -> onInterrupt()
-                            else -> Unit
-                        }
-                    },
-            )
+            val orbModifier = Modifier
+                .size(orbSize)
+                .semantics { contentDescription = "$assistantTitle: ${now.title}" }
+                .clickable(remember { MutableInteractionSource() }, indication = null) {
+                    when (state.phase) {
+                        Phase.Off -> if (localPhase == LocalPhase.Idle) startListening()
+                        Phase.Speaking -> onInterrupt()
+                        else -> Unit
+                    }
+                }
+            if (rafel) {
+                RafelOrb(
+                    phase = now.orb,
+                    level = level,
+                    modifier = orbModifier,
+                )
+            } else {
+                Orb(
+                    phase = now.orb,
+                    level = level,
+                    emotionHint = emotionHint,
+                    modifier = orbModifier,
+                )
+            }
         }
 
         AnimatedContent(now.title, label = "status") { title ->
@@ -211,10 +250,11 @@ fun HomeScreen(
                     .border(
                         width = 1.5.dp,
                         brush = Brush.linearGradient(
-                            colors = if (live) {
-                                listOf(Color(0xFFB399FF), Color(0xFF4CD3EE))
-                            } else {
-                                listOf(Color(0xFF4CD3EE).copy(alpha = 0.65f), Color(0xFFB399FF).copy(alpha = 0.65f))
+                            colors = when {
+                                rafel && live -> listOf(Color(0xFFFFCA58), Color(0xFFFF7EB6))
+                                rafel -> listOf(Color(0xFFFFCA58).copy(alpha = 0.72f), Color(0xFFFF7EB6).copy(alpha = 0.65f))
+                                live -> listOf(Color(0xFFB399FF), Color(0xFF4CD3EE))
+                                else -> listOf(Color(0xFF4CD3EE).copy(alpha = 0.65f), Color(0xFFB399FF).copy(alpha = 0.65f))
                             },
                         ),
                         shape = RoundedCornerShape(50),
@@ -234,7 +274,8 @@ fun HomeScreen(
 /** One-tap phone actions; they run here, with no network. */
 @Composable
 private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<LocalCommand>) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
     var torchOn by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<String?>(null) }
@@ -251,11 +292,15 @@ private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<Loc
     )
     val actions = (learned + defaults.filter { d -> learned.none { it.first.startsWith(d.first, ignoreCase = true) } }).take(4)
     val chipShape = RoundedCornerShape(14.dp)
-    val chipBg = if (dark) Color(0xB8141B2D) else Color(0xECFFFFFF)
-    val chipBorder = if (dark) {
-        Brush.linearGradient(listOf(Color(0xFF4CD3EE).copy(alpha = 0.30f), Color(0xFFB399FF).copy(alpha = 0.24f)))
-    } else {
-        Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.18f)))
+    val chipBg = when {
+        rafel -> Color(0xC018121E)
+        dark -> Color(0xB8141B2D)
+        else -> Color(0xECFFFFFF)
+    }
+    val chipBorder = when {
+        rafel -> Brush.linearGradient(listOf(Color(0xFFFFCA58).copy(alpha = 0.42f), Color(0xFFFF7EB6).copy(alpha = 0.28f)))
+        dark -> Brush.linearGradient(listOf(Color(0xFF4CD3EE).copy(alpha = 0.30f), Color(0xFFB399FF).copy(alpha = 0.24f)))
+        else -> Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.18f)))
     }
 
     Column {
@@ -288,10 +333,14 @@ private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<Loc
                     .fillMaxWidth()
                     .padding(top = 8.dp)
                     .background(
-                        if (dark) Color(0x99141C2E) else Color(0xFFF0F6FA),
+                        when {
+                            rafel -> Color(0xB81D1622)
+                            dark -> Color(0x99141C2E)
+                            else -> Color(0xFFF0F6FA)
+                        },
                         RoundedCornerShape(12.dp),
                     )
-                    .border(0.75.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .border(0.75.dp, Accent.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
@@ -302,13 +351,18 @@ private fun QuickActions(onQuick: (LocalCommand) -> String, favourites: List<Loc
 
 @Composable
 private fun Recent(entries: List<ActivityLog.Entry>, onSeeAll: () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val cardShape = RoundedCornerShape(22.dp)
-    val cardBg = if (dark) Color(0xB8121827) else Color(0xECFFFFFF)
-    val borderBrush = if (dark) {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color(0xFFB399FF).copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f)))
-    } else {
-        Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.16f), MaterialTheme.colorScheme.outlineVariant))
+    val cardBg = when {
+        rafel -> Color(0xC014101B)
+        dark -> Color(0xB8121827)
+        else -> Color(0xECFFFFFF)
+    }
+    val borderBrush = when {
+        rafel -> Brush.linearGradient(listOf(Color(0xFFFFCA58).copy(alpha = 0.34f), Color(0xFFFF7EB6).copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))
+        dark -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color(0xFFB399FF).copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f)))
+        else -> Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.16f), MaterialTheme.colorScheme.outlineVariant))
     }
 
     Column(
@@ -346,7 +400,8 @@ private fun Recent(entries: List<ActivityLog.Entry>, onSeeAll: () -> Unit) {
 
 @Composable
 private fun Conversation(lines: List<Line>, modifier: Modifier) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val list = rememberLazyListState()
     LaunchedEffect(lines.size, lines.lastOrNull()?.text) {
         if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex)
@@ -356,22 +411,36 @@ private fun Conversation(lines: List<Line>, modifier: Modifier) {
             val shape = RoundedCornerShape(18.dp)
             val bubbleBg = if (line.fromUser) {
                 Brush.linearGradient(
-                    if (dark) listOf(Color(0xFF4CD3EE), Color(0xFF7B8BFF))
-                    else listOf(Color(0xFF00708A), Color(0xFF2D5FD6)),
+                    when {
+                        rafel -> listOf(Color(0xFFFFCA58), Color(0xFFFF9E44))
+                        dark -> listOf(Color(0xFF4CD3EE), Color(0xFF7B8BFF))
+                        else -> listOf(Color(0xFF00708A), Color(0xFF2D5FD6))
+                    },
                 )
             } else {
                 Brush.linearGradient(
-                    if (dark) listOf(Color(0xC8141C2E), Color(0xB8182236))
-                    else listOf(Color(0xF5FFFFFF), Color(0xEEF2F6FB)),
+                    when {
+                        rafel -> listOf(Color(0xD41B1524), Color(0xC623192C))
+                        dark -> listOf(Color(0xC8141C2E), Color(0xB8182236))
+                        else -> listOf(Color(0xF5FFFFFF), Color(0xEEF2F6FB))
+                    },
                 )
             }
-            val borderColor = if (line.fromUser) Color.Transparent else Color(0xFFB399FF).copy(alpha = 0.25f)
+            val borderColor = when {
+                line.fromUser -> Color.Transparent
+                rafel -> Color(0xFFFFCA58).copy(alpha = 0.34f)
+                else -> Color(0xFFB399FF).copy(alpha = 0.25f)
+            }
             Box(Modifier.fillMaxWidth(), contentAlignment = if (line.fromUser) Alignment.CenterEnd else Alignment.CenterStart) {
                 Text(
                     line.text,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (line.fromUser) {
-                        if (dark) Color(0xFF04131B) else Color.White
+                        when {
+                            rafel -> Color(0xFF211400)
+                            dark -> Color(0xFF04131B)
+                            else -> Color.White
+                        }
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },

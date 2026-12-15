@@ -8,12 +8,15 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.shilex.android.assistant.AssistantPersona
 
 private val Dark = darkColorScheme(
     primary = Color(0xFF4CD3EE),
@@ -53,6 +56,32 @@ private val Light = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
+private val RafelDark = darkColorScheme(
+    primary = Color(0xFFFFCA58),
+    onPrimary = Color(0xFF231600),
+    primaryContainer = Color(0xFF3A2906),
+    onPrimaryContainer = Color(0xFFFFE5A8),
+    secondary = Color(0xFFFF7EB6),
+    tertiary = Color(0xFFFF9E44),
+    background = Color(0xFF07060A),
+    onBackground = Color(0xFFFBF5E8),
+    surface = Color(0xFF0B0910),
+    onSurface = Color(0xFFFBF5E8),
+    surfaceVariant = Color(0xFF17131E),
+    onSurfaceVariant = Color(0xFFC6B28D),
+    surfaceContainer = Color(0xFF120F18),
+    outline = Color(0xFF3D301A),
+    outlineVariant = Color(0xFF282012),
+    error = Color(0xFFFF8A80),
+)
+
+val LocalAssistantPersona = staticCompositionLocalOf { AssistantPersona.Jarvis }
+
+val isRafel: Boolean
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalAssistantPersona.current == AssistantPersona.Rafel
+
 private val Type = Typography(
     displaySmall = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
     headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
@@ -72,18 +101,27 @@ private val Corners = Shapes(
     large = RoundedCornerShape(24.dp),
 )
 
-/** Follows the phone's light or dark setting. */
+/** Follows the phone's light or dark setting in JARVIS mode, and obsidian-gold luxury theme in RAFEL mode. */
 @Composable
-fun ShilexTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
-        typography = Type,
-        shapes = Corners,
-        content = content,
-    )
+fun ShilexTheme(
+    persona: AssistantPersona = AssistantPersona.Jarvis,
+    content: @Composable () -> Unit,
+) {
+    val scheme = when (persona) {
+        AssistantPersona.Rafel -> RafelDark
+        AssistantPersona.Jarvis -> if (isSystemInDarkTheme()) Dark else Light
+    }
+    CompositionLocalProvider(LocalAssistantPersona provides persona) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = Type,
+            shapes = Corners,
+            content = content,
+        )
+    }
 }
 
-// Short names the screens use; they follow light and dark mode.
+// Short names the screens use; they follow light/dark mode and active persona.
 val Accent: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
 val Background: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background
 val Surface: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceVariant

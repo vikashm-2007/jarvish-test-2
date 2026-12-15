@@ -37,6 +37,8 @@ fun ShilexApp(assistant: AssistantViewModel) {
     val activity by assistant.activity.collectAsStateWithLifecycle()
     val wakeWord by assistant.wakeWord.collectAsStateWithLifecycle()
     val level by assistant.level.collectAsStateWithLifecycle()
+    val persona by assistant.persona.collectAsStateWithLifecycle()
+    val transition by assistant.transition.collectAsStateWithLifecycle()
     val task by assistant.task.collectAsStateWithLifecycle()
     var onboarded by rememberSaveable { mutableStateOf(assistant.onboarded) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -48,15 +50,28 @@ fun ShilexApp(assistant: AssistantViewModel) {
         LocalPhase.Idle -> state.phase
     }
 
-    ShilexTheme {
+    ShilexTheme(persona = persona) {
         Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
             Box(Modifier.fillMaxSize()) {
                 AmbientParticleBackdrop(
                     phase = effectivePhase,
                     level = level,
                     modifier = Modifier.fillMaxSize(),
+                    persona = persona,
                 )
                 Content(assistant, state, localPhase, level, task, activity, wakeWord, onboarded, { onboarded = true }, tab) { tab = it }
+                if (persona == app.shilex.android.assistant.AssistantPersona.Rafel && onboarded) {
+                    RafelEdgeLightingOverlay(
+                        phase = effectivePhase,
+                        level = level,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                PersonaTransitionOverlay(
+                    transition = transition,
+                    onFinished = { assistant.dismissTransition(it) },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
@@ -115,6 +130,7 @@ private fun Content(
                     onSeeActivity = { setTab(Tab.Activity.ordinal) },
                     favourites = remember(activity.size) { assistant.favourites() },
                     voiceLocked = assistant.onlyMyVoice && assistant.voiceSaved,
+                    onSwitchToJarvis = { assistant.switchPersona(app.shilex.android.assistant.AssistantPersona.Jarvis) },
                 )
                 Tab.Automations -> AutomationsScreen()
                 Tab.Activity -> ActivityScreen(

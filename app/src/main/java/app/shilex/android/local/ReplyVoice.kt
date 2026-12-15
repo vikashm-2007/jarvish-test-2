@@ -53,12 +53,15 @@ class ReplyVoice(private val context: Context, private val main: Handler, privat
 
     private fun applyTone(engine: TextToSpeech?) {
         engine ?: return
+        val sweet = app.shilex.android.assistant.PersonaState.current.value == app.shilex.android.assistant.AssistantPersona.Rafel ||
+            settings.ttsSweetTone
         runCatching {
-            if (settings.ttsSweetTone) {
+            if (sweet) {
                 pickSweetVoice(engine)?.let { engine.voice = it }
-                engine.setPitch(1.06f)
-                engine.setSpeechRate(0.98f)
+                engine.setPitch(1.07f)
+                engine.setSpeechRate(0.97f)
             } else {
+                engine.voice = engine.defaultVoice ?: engine.voice
                 engine.setPitch(1.0f)
                 engine.setSpeechRate(1.0f)
             }

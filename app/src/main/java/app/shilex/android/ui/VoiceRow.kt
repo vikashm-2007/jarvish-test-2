@@ -22,11 +22,11 @@ import androidx.compose.ui.unit.dp
 data class VoiceOption(val id: String, val tagline: String)
 
 private val GEMINI_VOICES = listOf(
-    VoiceOption("Aoede", "Warm, sweet & expressive (Default)"),
+    VoiceOption("Puck", "Playful & lively (JARVIS default)"),
+    VoiceOption("Aoede", "Warm, sweet & expressive (RAFEL voice)"),
     VoiceOption("Leda", "Soft, youthful & gentle"),
     VoiceOption("Kore", "Clear, calm & pleasant"),
     VoiceOption("Zephyr", "Bright & friendly"),
-    VoiceOption("Puck", "Playful & lively"),
     VoiceOption("Charon", "Deep & steady"),
 )
 

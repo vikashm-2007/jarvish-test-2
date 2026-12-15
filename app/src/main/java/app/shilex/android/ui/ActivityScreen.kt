@@ -128,20 +128,31 @@ private fun ActivityHeaderCard(
     geminiCount: Int,
     onClear: () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(24.dp)
-    val cardBg = if (dark) Color(0xC2121827) else Color(0xF0FFFFFF)
-    val borderBrush = if (dark) {
-        Brush.linearGradient(
+    val cardBg = when {
+        rafel -> Color(0xC814101B)
+        dark -> Color(0xC2121827)
+        else -> Color(0xF0FFFFFF)
+    }
+    val borderBrush = when {
+        rafel -> Brush.linearGradient(
+            listOf(
+                Color(0xFFFFCA58).copy(alpha = 0.45f),
+                Color(0xFFFF7EB6).copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        )
+        dark -> Brush.linearGradient(
             listOf(
                 Color(0xFF4CD3EE).copy(alpha = 0.42f),
                 Color(0xFFB399FF).copy(alpha = 0.28f),
                 Color.White.copy(alpha = 0.08f),
             ),
         )
-    } else {
-        Brush.linearGradient(
+        else -> Brush.linearGradient(
             listOf(
                 Color.White,
                 Color(0xFF00708A).copy(alpha = 0.24f),
@@ -158,7 +169,7 @@ private fun ActivityHeaderCard(
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF4CD3EE).copy(alpha = if (dark) 0.18f else 0.10f), Color.Transparent),
+                        colors = listOf((if (rafel) Color(0xFFFFCA58) else Color(0xFF4CD3EE)).copy(alpha = if (dark) 0.18f else 0.10f), Color.Transparent),
                         center = Offset(size.width * 0.14f, 0f),
                         radius = size.width * 0.65f,
                     ),
@@ -167,7 +178,7 @@ private fun ActivityHeaderCard(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFB399FF).copy(alpha = if (dark) 0.14f else 0.08f), Color.Transparent),
+                        colors = listOf((if (rafel) Color(0xFFFF7EB6) else Color(0xFFB399FF)).copy(alpha = if (dark) 0.14f else 0.08f), Color.Transparent),
                         center = Offset(size.width * 0.90f, size.height * 0.90f),
                         radius = size.width * 0.55f,
                     ),
@@ -189,11 +200,15 @@ private fun ActivityHeaderCard(
                     .size(44.dp)
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF4CD3EE).copy(alpha = 0.28f), Color(0xFFB399FF).copy(alpha = 0.22f)),
+                            if (rafel) {
+                                listOf(Color(0xFFFFCA58).copy(alpha = 0.28f), Color(0xFFFF7EB6).copy(alpha = 0.22f))
+                            } else {
+                                listOf(Color(0xFF4CD3EE).copy(alpha = 0.28f), Color(0xFFB399FF).copy(alpha = 0.22f))
+                            },
                         ),
                         RoundedCornerShape(14.dp),
                     )
-                    .border(1.dp, Color(0xFF4CD3EE).copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                    .border(1.dp, (if (rafel) Color(0xFFFFCA58) else Color(0xFF4CD3EE)).copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -337,13 +352,18 @@ private fun ActivityEmptyStateCard(
     filter: ActivityFilter,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val shape = RoundedCornerShape(24.dp)
-    val cardBg = if (dark) Color(0xB8121827) else Color(0xECFFFFFF)
-    val borderBrush = if (dark) {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.20f), Color(0xFFB399FF).copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f)))
-    } else {
-        Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.18f), MaterialTheme.colorScheme.outlineVariant))
+    val cardBg = when {
+        rafel -> Color(0xC014101B)
+        dark -> Color(0xB8121827)
+        else -> Color(0xECFFFFFF)
+    }
+    val borderBrush = when {
+        rafel -> Brush.linearGradient(listOf(Color(0xFFFFCA58).copy(alpha = 0.34f), Color(0xFFFF7EB6).copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f)))
+        dark -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.20f), Color(0xFFB399FF).copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f)))
+        else -> Brush.linearGradient(listOf(Color.White, Color(0xFF00708A).copy(alpha = 0.18f), MaterialTheme.colorScheme.outlineVariant))
     }
 
     Column(
@@ -360,20 +380,28 @@ private fun ActivityEmptyStateCard(
                 .size(76.dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF4CD3EE).copy(alpha = 0.28f), Color(0xFFB399FF).copy(alpha = 0.14f), Color.Transparent),
+                        if (rafel) {
+                            listOf(Color(0xFFFFCA58).copy(alpha = 0.28f), Color(0xFFFF7EB6).copy(alpha = 0.14f), Color.Transparent)
+                        } else {
+                            listOf(Color(0xFF4CD3EE).copy(alpha = 0.28f), Color(0xFFB399FF).copy(alpha = 0.14f), Color.Transparent)
+                        },
                     ),
                     CircleShape,
                 )
-                .border(1.dp, Color(0xFF4CD3EE).copy(alpha = 0.35f), CircleShape)
+                .border(1.dp, (if (rafel) Color(0xFFFFCA58) else Color(0xFF4CD3EE)).copy(alpha = 0.35f), CircleShape)
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.img_jarvis_buddy_body),
-                contentDescription = "JARVIS companion",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(56.dp),
-            )
+            if (rafel) {
+                RafelOrb(phase = app.shilex.android.assistant.Phase.Off, modifier = Modifier.size(56.dp))
+            } else {
+                Image(
+                    painter = painterResource(R.drawable.img_jarvis_buddy_body),
+                    contentDescription = "JARVIS companion",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(56.dp),
+                )
+            }
         }
 
         Text(
@@ -399,7 +427,7 @@ private fun ActivityEmptyStateCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Pill("\"Torch on karo\"", Accent, dot = false)
-                Pill("\"Kitni battery hai?\"", Color(0xFFB399FF), dot = false)
+                Pill("\"Kitni battery hai?\"", if (rafel) Color(0xFFFF7EB6) else Color(0xFFB399FF), dot = false)
             }
         }
     }
@@ -407,10 +435,15 @@ private fun ActivityEmptyStateCard(
 
 @Composable
 private fun ActivityGlassCard(entry: ActivityLog.Entry) {
-    val dark = isSystemInDarkTheme()
+    val rafel = isRafel
+    val dark = rafel || isSystemInDarkTheme()
     val tint = if (entry.local) Accent else Warning
     val shape = RoundedCornerShape(20.dp)
-    val cardBg = if (dark) Color(0xB8121827) else Color(0xECFFFFFF)
+    val cardBg = when {
+        rafel -> Color(0xC014101B)
+        dark -> Color(0xB8121827)
+        else -> Color(0xECFFFFFF)
+    }
     val borderBrush = if (dark) {
         Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), tint.copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f)))
     } else {
