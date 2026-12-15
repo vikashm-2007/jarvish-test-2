@@ -14,8 +14,13 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString("model", value).apply()
 
     var voice: String
-        get() = prefs.getString("voice", "Puck") ?: "Puck"
+        get() = prefs.getString("voice", DEFAULT_VOICE) ?: DEFAULT_VOICE
         set(value) = prefs.edit().putString("voice", value).apply()
+
+    /** Warm, soft pitch & female voice preference for offline phone TTS replies. */
+    var ttsSweetTone: Boolean
+        get() = prefs.getBoolean("tts_sweet_tone", true)
+        set(value) = prefs.edit().putBoolean("tts_sweet_tone", value).apply()
 
     /** "auto", "hinglish" or a language code (assistant/Languages), as on desktop. Old values
      *  "english"/"hindi" read as "en"/"hi"; unknown ones as "auto". */
@@ -158,5 +163,6 @@ class Settings(context: Context) {
 
     companion object {
         const val DEFAULT_MODEL = "gemini-3.1-flash-live-preview"
+        const val DEFAULT_VOICE = "Aoede"
     }
 }

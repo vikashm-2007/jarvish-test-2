@@ -5,8 +5,10 @@ import android.media.AudioAttributes
 import android.os.Handler
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import app.shilex.android.Diag
 import app.shilex.android.audio.VoiceVolume
+import app.shilex.android.data.Settings
 import java.util.Locale
 
 /**
@@ -15,6 +17,7 @@ import java.util.Locale
  */
 class ReplyVoice(private val context: Context, private val main: Handler, private val onReplyDone: () -> Unit) {
     private var tts: TextToSpeech? = null
+    private val settings = Settings(context)
 
     @Volatile var ready = false
         private set
@@ -22,29 +25,71 @@ class ReplyVoice(private val context: Context, private val main: Handler, privat
     private var lastPart = 0
 
     fun warmUp() {
-        if (tts != null) return
+        if (tts != null) {
+            if (ready) applyTone(tts)
+            return
+        }
         tts = TextToSpeech(context) { status ->
             ready = status == TextToSpeech.SUCCESS
-            tts?.language = Locale("en", "IN")
-            tts?.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-            )
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = SelfVoice.started()
-                override fun onDone(utteranceId: String?) {
-                    SelfVoice.ended()
-                    if (utteranceId?.startsWith(PART) == true) utteranceId.removePrefix(PART).toIntOrNull()?.let { i -> main.post { partDone?.invoke(i) } }
-                    if (utteranceId == REPLY) main.post { partDone?.invoke(lastPart); partDone = null; onReplyDone() }
-                }
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { SelfVoice.ended(); if (utteranceId == REPLY) main.post { partDone = null; onReplyDone() } }
-            })
+            if (ready) {
+                tts?.language = Locale("en", "IN")
+                applyTone(tts)
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                )
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = SelfVoice.started()
+                    override fun onDone(utteranceId: String?) {
+                        SelfVoice.ended()
+                        if (utteranceId?.startsWith(PART) == true) utteranceId.removePrefix(PART).toIntOrNull()?.let { i -> main.post { partDone?.invoke(i) } }
+                        if (utteranceId == REPLY) main.post { partDone?.invoke(lastPart); partDone = null; onReplyDone() }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { SelfVoice.ended(); if (utteranceId == REPLY) main.post { partDone = null; onReplyDone() } }
+                })
+            }
         }
+    }
+
+    private fun applyTone(engine: TextToSpeech?) {
+        engine ?: return
+        runCatching {
+            if (settings.ttsSweetTone) {
+                pickSweetVoice(engine)?.let { engine.voice = it }
+                engine.setPitch(1.06f)
+                engine.setSpeechRate(0.98f)
+            } else {
+                engine.setPitch(1.0f)
+                engine.setSpeechRate(1.0f)
+            }
+        }
+    }
+
+    private fun pickSweetVoice(engine: TextToSpeech): Voice? {
+        val voices = runCatching { engine.voices }.getOrNull().orEmpty()
+        val indianOrHindi = voices.filter { v ->
+            val lang = v.locale?.language
+            val country = v.locale?.country
+            (lang == "en" && country == "IN") || (lang == "hi" && country == "IN")
+        }
+        val pool = indianOrHindi.ifEmpty { voices.filter { it.locale?.language == "en" } }
+        return pool
+            .sortedByDescending { v ->
+                val name = v.name.lowercase()
+                var score = 0
+                if (v.locale?.language == "en" && v.locale?.country == "IN") score += 20
+                if (!v.isNetworkConnectionRequired) score += 15
+                if (v.quality >= Voice.QUALITY_HIGH) score += 10
+                if (FEMALE_VOICE_HINTS.any { it in name }) score += 40
+                score
+            }
+            .firstOrNull()
     }
 
     /** Speaks a turn's reply; false if the voice isn't ready (nothing is spoken then). */
     fun reply(text: String): Boolean {
         val voice = tts?.takeIf { ready } ?: return false
+        applyTone(voice)
         voice.speak(text, TextToSpeech.QUEUE_FLUSH, VoiceVolume.ttsParams(), REPLY)
         return true
     }
@@ -55,6 +100,7 @@ class ReplyVoice(private val context: Context, private val main: Handler, privat
      */
     fun parts(parts: List<String>, done: (Int) -> Unit): Boolean {
         val voice = tts?.takeIf { ready } ?: return false
+        applyTone(voice)
         if (parts.isEmpty()) return reply("")
         partDone = done
         lastPart = parts.lastIndex
@@ -77,7 +123,12 @@ class ReplyVoice(private val context: Context, private val main: Handler, privat
         warmUp()
         main.postDelayed({
             val voice = tts?.takeIf { ready }
-            if (voice != null) voice.speak(text, TextToSpeech.QUEUE_ADD, VoiceVolume.ttsParams(), "notice") else Diag.w("local: no voice for a notice")
+            if (voice != null) {
+                applyTone(voice)
+                voice.speak(text, TextToSpeech.QUEUE_ADD, VoiceVolume.ttsParams(), "notice")
+            } else {
+                Diag.w("local: no voice for a notice")
+            }
         }, if (ready) 0 else WARMUP_MS)
     }
 
@@ -91,5 +142,6 @@ class ReplyVoice(private val context: Context, private val main: Handler, privat
         const val WARMUP_MS = 1_200L
         private const val REPLY = "reply"
         private const val PART = "part:"
+        private val FEMALE_VOICE_HINTS = listOf("female", "enc", "end", "ene", "hia", "hic", "sfg", "tpc")
     }
 }

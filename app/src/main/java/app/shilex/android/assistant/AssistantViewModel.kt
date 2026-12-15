@@ -85,6 +85,18 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         get() = settings.replyLanguage
         set(value) { settings.replyLanguage = value }
 
+    var voice: String
+        get() = settings.voice
+        set(value) { settings.voice = value }
+
+    var ttsSweetTone: Boolean
+        get() = settings.ttsSweetTone
+        set(value) { settings.ttsSweetTone = value }
+
+    fun speakSample() {
+        local.speak("Hi! Main ready hoon, bataiye main aapki kya help kar sakti hoon?")
+    }
+
     var localCommands: Boolean
         get() = settings.localCommands
         set(value) { settings.localCommands = value }

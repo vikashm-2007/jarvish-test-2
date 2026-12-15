@@ -183,6 +183,22 @@ fun SettingsScreen(assistant: AssistantViewModel) {
             SettingDivider()
             LanguageRow(assistant.replyLanguage) { assistant.replyLanguage = it }
             SettingDivider()
+            VoiceRow(
+                current = assistant.voice,
+                onChange = { assistant.voice = it },
+                onPreview = assistant::speakSample,
+            )
+            SettingDivider()
+            var sweetTone by remember { mutableStateOf(assistant.ttsSweetTone) }
+            SwitchRow(
+                "Sweet offline voice tone",
+                "Uses a warm, gentle voice & pitch for quick on-phone replies.",
+                sweetTone,
+            ) {
+                sweetTone = it
+                assistant.ttsSweetTone = it
+            }
+            SettingDivider()
             var talkOn by remember { mutableStateOf(assistant.talkOver) }
             SwitchRow(
                 "Talk over ${Branding.ASSISTANT_NAME}",
